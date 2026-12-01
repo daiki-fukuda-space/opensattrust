@@ -468,7 +468,10 @@ def main():
     s, rows = load()
     write_md(s, rows)
     write_html(s, rows)
-    write_png(s, rows)
+    try:  # optional PNG card: needs Pillow + Noto CJK fonts; the site does not depend on it
+        write_png(s, rows)
+    except (ImportError, OSError) as e:
+        print(f"skipped approaches.png ({e.__class__.__name__}: {e})")
     return 0
 
 
