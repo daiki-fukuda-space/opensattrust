@@ -30,11 +30,11 @@
 
 優先順は UNUSABLE ＞ DIVERGED ＞ STALE ＞ WATCH ＞ TRUST。すれ違いの「誤差の幅」は、機体ごとに max(測った誤差, 同じ古さの区分の P90) とし、2機の合計と最接近距離を比べます。
 
-### 最初の2日間の記録（自動生成の要約から）
+### 最初の2日間の記録（`history/` の要約から。最新はサイトの「毎日の記録」）
 | 日付 (取得日 UTC) | Starlink 機数 | TRUST | DIVERGED+UNUSABLE | 誤差 ≥ 25 km | 中央値 km | P90 km | ISS km | 25 km 未満のすれ違い |
 |---|---|---|---|---|---|---|---|---|
 | 2026-11-30 | 11,181 | 55.0% | 16.4% | 14.3% | 3.98 | 30.0 | 1.05 | 6,372 |
-| 2026-12-01 | 11,179 | 62.7% | 11.2% | 8.9% | 3.09 | 21.5 | 0.25 | 6,338 |
+| 2026-12-01 | 11,179 | 52.6% | 13.4% | 10.6% | 4.38 | 26.4 | 0.25 | 6,362 |
 
 1日ごとに数字は動きます。1日分だけで結論を出さないために、毎日同じ方法で記録を続けます（`history/`）。
 
@@ -82,11 +82,11 @@ Once a day, OpenSatTrust compares **public orbital data** (CelesTrak GP, for SGP
 
 Priority: UNUSABLE > DIVERGED > STALE > WATCH > TRUST. For close approaches, each object's envelope is max(measured error, age-bin inlier P90); the pair's envelope sum is compared with the computed miss distance.
 
-### First two days (from the generated summaries)
+### First two days (from `history/`; the live site shows the latest record)
 | Date (fetch, UTC) | Starlink n | TRUST | DIVERGED+UNUSABLE | error ≥ 25 km | median km | P90 km | ISS km | approaches < 25 km |
 |---|---|---|---|---|---|---|---|---|
 | 2026-11-30 | 11,181 | 55.0% | 16.4% | 14.3% | 3.98 | 30.0 | 1.05 | 6,372 |
-| 2026-12-01 | 11,179 | 62.7% | 11.2% | 8.9% | 3.09 | 21.5 | 0.25 | 6,338 |
+| 2026-12-01 | 11,179 | 52.6% | 13.4% | 10.6% | 4.38 | 26.4 | 0.25 | 6,362 |
 
 The numbers move from day to day. Please don't draw conclusions from a single day — the same method is re-run daily and kept in `history/`.
 
