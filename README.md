@@ -49,7 +49,8 @@ cd site && python3 -m http.server 8765 --bind 127.0.0.1
 再現したいときは `OST_WINDOW_START=2026-12-01T01:28:57+00:00` のように、すれ違い計算の開始時刻を固定できます。
 
 ### CelesTrak への配慮
-- 各ファイルは**1日1回だけ**取得（20時間以内の再取得はしない）。生データはコミットせず、GitHub Actions のキャッシュに置きます。
+- **取得するのは1か所だけ**：毎日の計算は1台のメンテナ用マシンで行い、完成したサイトを `gh-pages` に、日次の要約を `history/` に送ります。GitHub のワークフローは手動の予備で、定期実行はしません（CelesTrak に二重の負荷をかけないため）。
+- 各ファイルは**1日1回だけ**取得（20時間以内の再取得はしない）。生データはコミットしません。
 - 公式に文書化された `gp.php` / `sup-gp.php` の CSV 形式だけを使い、gzip 圧縮で取得します。
 - **200 以外の応答が1回でも返ったら、その場で全リクエストを止めて失敗**します（再試行しません）。前日のサイトはそのまま残ります。
 - サイトには生の GP / SupGP 要素を載せません。地球儀の位置は表示用の近似です。
@@ -101,7 +102,8 @@ cd site && python3 -m http.server 8765 --bind 127.0.0.1
 Set `OST_WINDOW_START` (ISO 8601, UTC) to reproduce a past screening window exactly.
 
 ### Being polite to CelesTrak
-- Each file is downloaded **at most once per day** (no re-download within 20 h). Raw files are never committed; in CI they live in the Actions cache.
+- **One fetcher only:** the daily run happens on a single maintainer machine, which pushes the built site to `gh-pages` and the daily summaries to `history/`. The GitHub workflow is a manual fallback and is not scheduled, so CelesTrak is never loaded twice.
+- Each file is downloaded **at most once per day** (no re-download within 20 h). Raw files are never committed.
 - Only the documented `gp.php` / `sup-gp.php` endpoints, `FORMAT=csv`, gzip transfer, and an identifying User-Agent.
 - **Any non-200 response stops all requests immediately** — no retries — and the job fails, leaving the previous site online.
 - The site does not redistribute raw GP / SupGP element sets; globe positions come from a display-only fit.
@@ -112,7 +114,7 @@ Set `OST_WINDOW_START` (ISO 8601, UTC) to reproduce a past screening window exac
 | `ost/` | fetch, scoring, close-approach screen, reports (Python, sgp4 + numpy) |
 | `site/` | static site source (three.js globe, esbuild); `build_data.py` packs the data |
 | `history/` | one small JSON summary per day (committed) |
-| `.github/workflows/daily.yml` | daily build + GitHub Pages (off until `OST_DAILY=on`) |
+| `.github/workflows/daily.yml` | manual fallback build (not scheduled); the site is served from the `gh-pages` branch |
 
 ### Data and licences
 - Code: MIT ([LICENSE](LICENSE)).

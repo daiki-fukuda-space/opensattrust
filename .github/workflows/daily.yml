@@ -1,7 +1,9 @@
-# OpenSatTrust daily build: one polite CelesTrak fetch per day -> score -> site -> GitHub Pages.
+# OpenSatTrust manual fallback build: one polite CelesTrak fetch -> score -> site -> gh-pages branch.
 #
-# Safety switch: nothing runs on the schedule until the repository variable OST_DAILY is set to "on"
-# (Settings -> Secrets and variables -> Actions -> Variables). Manual runs (workflow_dispatch) always work.
+# Normal operation: the daily data run happens on a single maintainer machine, which is the ONLY
+# CelesTrak fetcher; it pushes the built site to the gh-pages branch and the daily summaries to main.
+# This workflow is NOT scheduled (to avoid loading CelesTrak twice). Run it by hand only if that
+# machine is unavailable, and only if no fetch has happened today.
 #
 # CelesTrak etiquette (https://celestrak.org/usage-policy.php):
 #   - one download of each file per UTC day; raw files are cached in actions/cache and never committed;
@@ -11,8 +13,6 @@
 name: daily
 
 on:
-  schedule:
-    - cron: "41 1 * * *"   # 01:41 UTC = 10:41 JST, off the top of the hour
   workflow_dispatch:
     inputs:
       window_start:
@@ -20,9 +20,7 @@ on:
         required: false
 
 permissions:
-  contents: write    # commit the small history/ summaries
-  pages: write
-  id-token: write
+  contents: write    # commit history/ summaries to main and the built site to gh-pages
 
 concurrency:
   group: daily
@@ -30,11 +28,8 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || vars.OST_DAILY == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    outputs:
-      built: ${{ steps.site.outcome }}
     steps:
       - uses: actions/checkout@v7
 
@@ -88,14 +83,10 @@ jobs:
           python report.py
           python approaches_report.py
 
-      - name: Configure Pages
-        id: pages
-        uses: actions/configure-pages@v6
-
       - name: Build site
         id: site
         env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           PUBLISH: "1"
         run: |
@@ -115,16 +106,14 @@ jobs:
           git add history
           git diff --cached --quiet || (git commit -m "history: ${{ steps.day.outputs.day }}" && git push)
 
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Publish built site to gh-pages (single commit, no raw data)
+        run: |
+          cd _site
+          touch .nojekyll
+          if find . -name '*.gz' | grep -q . ; then echo "raw files found in _site; aborting"; exit 1; fi
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "site: ${{ steps.day.outputs.day }} (manual workflow)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
