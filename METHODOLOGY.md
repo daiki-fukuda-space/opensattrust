@@ -1,0 +1,219 @@
+# OpenSatTrust — Methodology / 方法論 (v0.1.0)
+
+[日本語](#日本語) · [English](#english)
+
+All numbers below come from the two snapshots published so far, **2026-11-30 (fetched 14:33 UTC)** and **2026-12-01 (fetched 01:28 UTC)**, about 11 hours apart. You can reproduce them with `scripts/sensitivity.py` on your own raw snapshots. Two days are too few for conclusions, so read every number as provisional.
+
+---
+
+## English
+
+### 0. Premise: we measure disagreement, not truth error
+The reference is the **operator-based Supplemental GP (SupGP)** that CelesTrak distributes. SpaceX supplies it for Starlink and NASA for the ISS, and CelesTrak fits it to SGP4. It is the operator's *own model*: a forward prediction that CelesTrak fits from its epoch onward. It is not a measured position. Every "error" in OpenSatTrust (`err_km`) is therefore the **disagreement between the public GP and the operator SupGP at the SupGP epoch**.
+
+When the two disagree, the data alone cannot say which one is wrong. We still use SupGP as the reference for three reasons. The operator knows its own planned maneuvers. CelesTrak's own SupGP-vs-GP comparison uses it the same way. And its SGP4 fit residual is small: `RMS` in the SupGP files is in km, with a median of 0.20 km and a P99 of 0.46 km here. We flag SupGP fits with RMS above 1 km (`ref_poor_fit`, 15–17 objects per day) and leave them out of the envelope.
+
+### 1. Pipeline
+For each object, we take the latest public GP and the latest SupGP whose epoch had already passed at fetch time. We propagate the GP with SGP4 to the SupGP epoch and compare TEME positions. The result is the 3-D distance plus its radial, along-track and cross-track parts.
+
+We also record `along_arc_km`, the in-plane phase angle multiplied by the radius. For errors under 100 km it equals the linear along-track part to within 0.05 km. For very large errors it stays meaningful where the linear part does not: for STARLINK-38337, the 3-D distance is 11,919 km, the linear along-track part is 5,742 km and the arc is 14,567 km.
+
+`timing_s = |along_arc_km| / |v|` is the number of seconds the public orbit is early or late. It is 1,907 s for STARLINK-38337. Earlier versions used `3-D error / 7.6 km/s`.
+
+### 2. Classes and why each threshold is where it is
+| Class | Rule | Rationale |
+|---|---|---|
+| UNUSABLE | err ≥ 100 km | About 13 s of along-track timing. This is far outside any envelope we observe (age-bin inlier P90 ≤ 22 km), so the element set is unfit for timing or approach work. |
+| DIVERGED | err ≥ 25 km, **or** err ≥ max(10 km, 5 × the inlier median of the same age bin) | 25 km is the level CelesTrak itself uses in its public SupGP-vs-GP table ("worse than 25 km"). The relative rule flags objects that are outliers *for their age*. Only in the ≤ 12 h bins does it fall below 25 km (10.0–11.3 km); the 10 km floor keeps very fresh, very small errors from being flagged. |
+| STALE | public GP age ≥ 2 days | The median age is 0.38–0.40 d, and only about 6% of objects are 1.5 d or older. |
+| TRUST | err **≤** 5 km **and** age < 1.5 days | 5 km is about the P90 of the freshest inliers (5.0–7.0 km for 0–3 h) and about 0.7 s of timing. |
+| WATCH | none of the above | |
+
+The order of precedence is UNUSABLE > DIVERGED > STALE > TRUST > WATCH. Inliers are objects with err < 25 km and a good SupGP fit.
+
+**Sensitivity analysis (Starlink class shares, %, day 1 → day 2):**
+
+| Variant | TRUST | WATCH | STALE | DIVERGED | UNUSABLE |
+|---|---|---|---|---|---|
+| baseline | 55.0 → 62.7 | 27.0 → 25.3 | 1.6 → 0.8 | 15.5 → 10.7 | 1.0 → 0.4 |
+| TRUST 3 km / 7 km | 41.9 / 61.7 → 48.8 / 70.4 | | | | |
+| TRUST age 1.0 d | 53.2 → 61.4 | | | | |
+| DIVERGED 15 / 35 km | | | | 23.1 / 8.4 → 14.6 / 8.9 | |
+| UNUSABLE 50 / 200 km | | | | | 2.7 / 0.4 → 2.8 / 0.2 |
+| relative rule off | | | | 13.3 → 8.4 | |
+| STALE 1.5 / 3 d | | | 2.5 / 0.2 → 2.2 / 0.2 | | |
+
+Three things stand out:
+- The 5 km TRUST line is the most sensitive knob: ±2 km moves TRUST by roughly 7 points.
+- The relative rule adds only 2.2–2.3 points of DIVERGED.
+- The **day-to-day change is robust**. TRUST rises by 6.9–9.3 points under every variant.
+
+### 3. Stale data vs operator motion
+**Test.** We take the SGP4 *mean* semi-major axis of the operator orbit at its epoch and subtract that of the public GP at the GP's own epoch, which gives `da_km`.
+
+**First principles.** Drag can only lower an orbit, and no faster than a generous ceiling: 0.5 km/day at 500 km, with a density scale height of 60 km. So:
+- `da > +0.3 km` is labelled **raised**.
+- `da < -(0.3 km + ceiling × age)` is labelled **lowered faster than drag**.
+
+Both together count as *thrust-like*. The 0.3 km threshold is about 3.5 robust σ of fresh pairs (|age| < 3 h, err < 2 km, σ ≈ 0.07–0.09 km). This is a heuristic, not a maneuver assertion.
+
+| | 11-30 | 12-01 |
+|---|---|---|
+| DIVERGED+UNUSABLE | 1,839 | 1,249 |
+| …of which thrust-like | 233 (12.7%) | 200 (16.0%) |
+| …energy-consistent (stale-like / drag-model) | 1,606 | 1,049 |
+| median age, energy-consistent vs thrust-like | 1.08 d vs 0.30 d | 1.40 d vs 0.15 d |
+| thrust-like share at a 0.2 / 0.5 km threshold | 31.6% / 7.6% | 26.9% / 11.9% |
+
+**Reading.** Most large disagreements are not maneuver-like. They come with older public GP and are almost purely along-track: the median |along| / err is 1.00. That is the signature of an orbit-energy (period) mismatch growing with time. The unmodeled Δa × age predicts a median 0.67–0.74 of the observed error.
+
+Two cautions:
+- Thrust-like cases are concentrated in young data, and in the 350–450 km and 500–540 km bands where satellites are moving (18–20% and 48–55% thrust-like, against about 2% at 450–500 km).
+- A low-thrust maneuver spread over the whole interval is indistinguishable from drag mismodelling with this test, so "energy-consistent" is not proof of no maneuver.
+
+**What moved TRUST from 55.0% to 62.7%?**
+- **Not a method change.** The same code reproduces both days exactly (6,147 and 7,010 TRUST).
+- **Not maneuvers.** Thrust-like objects fell from 631 to 526, worth under 1 point, and TRUST within the 12–24 h bin barely changes when thrust-like objects are removed (33.5 → 34.0% and 45.8 → 46.2%).
+- **The age mix explains about half (+4.0 points).** The two fetches were taken at different times of day, so the age distribution differs: objects 1–1.5 d old were 12.3% vs 6.5%, and GP newer than SupGP was 0.3% vs 7.4%.
+- **Better agreement at the same age explains the other half (+4.7 points).** In the 12–24 h bin, TRUST rose from 33.5% to 45.8% and the median error fell from 8.9 to 5.7 km.
+
+Lesson: **the share depends on fetch time.** Daily comparisons need a fixed fetch hour. The daily run is now scheduled each morning (≈ 01:30 UTC), and each history row shows its fetch time.
+
+**Strata (12-01).**
+- 6-digit NORAD IDs (new launches): median 8.7 km vs 2.9 km for 5-digit IDs; DIVERGED+UNUSABLE 35% vs 10%.
+- Launched within 30 days: median 13.4 km (n = 25).
+- Launched 90 d – 1 y: median 5.7 km, thrust-like only 0.8%, older GP (median 0.53 d). This group looks like a GP-update-cadence effect rather than maneuvering.
+- More than 1 y since launch: median 2.5 km.
+
+### 4. The close-approach envelope (a covariance-free approximation)
+For each object at the time of closest approach (TCA), the envelope is `max(measured err, inlier P90 of the age bin at TCA)`.
+- Objects without SupGP (debris, most bright objects) use the Starlink P90 as an estimate, which may be optimistic for debris.
+- Empty age bins (4–10 d, 10 d+) fall back to the oldest bin that has a P90, with a 25 km floor when the GP is 4+ days old.
+- We label a pair WITHIN when miss < env(A) + env(B). The linear sum is more conservative than a root-sum-square (RSS).
+- There is no covariance and no probability.
+
+**What "6,343 pairs within 25 km" means.** It counts **(Starlink, other) pairs** whose computed public-GP miss is below 25 km at least once in the 24 h window, one row per pair. It is *not* a count of dangerous conjunctions.
+
+The counts scale like d²: under 1, 5, 10, 25 and 50 km we find 12, 332, 1,123, 6,343 and 28,006 pairs, against a d² expectation of 300 for 5 km and 7,500 for 25 km starting from 12. Random crossings in crowded shells produce exactly that. At 25 km almost every pair is WITHIN (6,336 / 6,343), because the envelope sum is itself about 42 km. So the label means "public data cannot resolve this", not "close".
+
+**Envelope sensitivity (12-01, label counts for pairs within 25 km / within 50 km):**
+
+| Envelope statistic | WITHIN / OUTSIDE (< 25 km) | WITHIN / OUTSIDE (< 50 km) |
+|---|---|---|
+| inlier P50 | 3,522 / 2,821 | 5,481 / 22,524 |
+| **inlier P90 (current)** | **6,336 / 7** | **17,612 / 10,393** |
+| inlier P99 | 6,343 / 0 | 25,384 / 2,621 |
+| all objects P90 (no 25 km truncation) | 6,339 / 4 | 26,304 / 1,701 |
+| current P90, RSS instead of a sum | 6,072 / 271 | — |
+
+The 25 km truncation makes P90 optimistic per object (1–2 d bin: 21 km truncated vs 55 km untruncated). It barely changes the < 25 km label, but it changes the < 50 km label a lot.
+
+### 5. Verification
+- **SGP4 against the Vallado verification set.** We test the `SGP4-VER.TLE` / `tcppver.out` files shipped in python-sgp4, for both the compiled and the pure-Python implementation. Over 666 reference states the worst position difference is 0.12 mm (the print precision of the reference file).
+- **OMM path.** The OMM path we actually use matches the TLE path to under 1 m.
+- **Independent recomputation.** For 300 random objects we reread the raw CSV directly and recompute with pure-Python SGP4 and numpy geometry. The largest difference from the published `err_km` and `along_km` is 0.00005 km, which is rounding.
+- **Screening recall.** For 300 random Starlinks against all altitude-overlapping objects, a 1 s brute force with linear miss inside each step finds 177 pairs under 25 km. The 60 s screen finds all 177 (recall 100%), and 755 of 756 under 50 km. The one it missed was at 49.3 km, at the screening edge. Miss distances agree to under 1 m.
+- **TCA refinement.** The refinement now reports non-convergence: 12 of 29,777 candidates on 12-01, with 0 SGP4 failures.
+- **Unit tests** (`tests/`, about 40 tests, no network) cover:
+  - `classify()` boundaries and precedence, and `age_bin()` boundaries
+  - `ric()` orthogonality and the arc vs linear along-track
+  - the thrust-like labels on synthetic orbits
+  - `collapse_colocated()`, the vectorised altitude mask against the scalar check, and `refine_tca()` on a synthetic crossing with a known TCA
+  - the envelope fallback floor, and missing-day handling
+
+  Run them with `python -m pytest tests`. CI: `.github/workflows/tests.yml` (manual only; never contacts CelesTrak).
+
+### 6. Missing days (single-machine risk)
+The daily run happens on one maintainer machine, the only CelesTrak fetcher. If it misses a day:
+- the day stays **missing**: it gets no `history/` entry, or an optional `history/YYYY-MM-DD/missing.json` with a reason;
+- the site and `history` show it as a gap ("欠測 / no data");
+- values are **never interpolated or back-filled** from a later fetch, because a later fetch is a different snapshot;
+- the manual fallback workflow may be run *that same UTC day* only if no fetch has happened, and that is noted in the commit message.
+
+Trend statistics must state the number of missing days in their window.
+
+### 7. Not done / limits
+- There is no covariance and no collision probability. This is not for operational use.
+- We compare at a single epoch, not over CelesTrak's 6 h comparison span.
+- Approach partners are limited to cached bright objects, stations and Cosmos 2251 debris; Starlink–Starlink pairs are excluded.
+- Two days of data so far.
+
+---
+
+## 日本語
+
+### 0. 前提：測っているのは「真実とのずれ」ではなく「食い違い」
+基準は、CelesTrak が配布する**運用者由来の Supplemental GP（SupGP）**です。Starlink は SpaceX、ISS は NASA が出した軌道を、CelesTrak が SGP4 にあてはめたものです。これは運用者自身の**モデル**です。エポックから先に向けた予測にあてはめたもので、実際に測った位置ではありません。
+
+したがって本プロジェクトの「誤差」（`err_km`）は、すべて **SupGP のエポックでの公開 GP と運用者 SupGP の食い違い**です。2つが食い違ったとき、どちらが間違っているかはデータだけでは決められません。
+
+それでも SupGP を基準にする理由は3つです。運用者は自分の予定した軌道変更を知っています。CelesTrak 自身の比較表も同じ使い方をしています。そして SGP4 へのあてはめ残差（SupGP ファイルの `RMS`、単位 km）が小さく、今回は中央値 0.20 km、P99 0.46 km でした。RMS が 1 km を超える SupGP は `ref_poor_fit` として印を付け（1日15〜17機）、包絡線の計算から外します。
+
+### 1. 手順
+各機について、最新の公開 GP と、取得時点でエポックを過ぎていた最新の SupGP を使います。公開 GP を SGP4 で SupGP のエポックまで伝搬し、TEME 座標の位置を比べます。結果は3次元距離と、半径・進行方向・軌道面に垂直な方向の内訳です。
+
+進行方向のずれは `along_arc_km`（軌道面内の位相角×半径）でも記録します。100 km 未満では、直線で測った進行方向成分との差は 0.05 km 以内です。ずれが非常に大きいと直線の成分は意味を失いますが、弧の長さは意味を保ちます。STARLINK-38337 では、3次元距離が 11,919 km、直線の進行方向成分が 5,742 km、弧の長さが 14,567 km です。
+
+`timing_s` は |弧の長さ| ÷ 軌道速度で、公開軌道が何秒早いか遅いかを表します。STARLINK-38337 では 1,907 秒です。以前は「3次元距離 ÷ 7.6 km/s」で計算していました。
+
+### 2. 判定としきい値の根拠
+| 判定 | 条件 | 根拠 |
+|---|---|---|
+| UNUSABLE | 誤差 ≥ 100 km | 進行方向で約13秒の時刻ずれです。観測される包絡線（古さ区分の P90 は 22 km 以下）を大きく超えます。 |
+| DIVERGED | 誤差 ≥ 25 km、または 同じ古さ区分の中央値の5倍以上かつ 10 km 以上 | 25 km は CelesTrak の公開比較表（25 km より悪いもの）と同じ水準です。相対ルールは「その古さにしては外れ値」の機体を拾います。25 km より厳しくなるのは12時間以内の区分だけで、実際の値は 10.0〜11.3 km です。10 km の下限は、ごく新しい小さな誤差を誤って拾わないためです。 |
+| STALE | 公開 GP の古さ ≥ 2日 | 古さの中央値は 0.38〜0.40 日で、1.5 日以上は全体の約 6% だけです。 |
+| TRUST | 誤差 **5 km 以下** かつ 古さ < 1.5日 | 5 km は最も新しい区分（0〜3時間）の P90（5.0〜7.0 km）とほぼ同じで、時刻にすると約0.7秒です。 |
+| WATCH | 上のどれでもない | |
+
+感度分析は英語版の表のとおりです。わかったことは3つです。
+- 一番効くのは TRUST の 5 km です。±2 km で TRUST の割合が約7ポイント動きます。
+- 相対ルールが足している DIVERGED は 2.2〜2.3 ポイントだけです。
+- **2日間の変化は頑健です。** どのしきい値にしても TRUST は 6.9〜9.3 ポイント上がります。
+
+### 3. 「古いデータ」と「運用者が動かした」を分ける
+**検証の方法。** 運用者軌道のエポックでの SGP4 平均長半径から、公開 GP 自身のエポックでの平均長半径を引いた値を `da_km` とします。
+
+**第一原理。** 大気抵抗は軌道を下げることしかできず、下げる速さにも上限があります（500 km で 0.5 km/日、密度のスケールハイト 60 km という甘めの上限）。そこで、
+- `da` が +0.3 km より大きければ「上昇」、
+- `da` が −(0.3 km + 上限×経過日数) より小さければ「抗力より速い降下」
+
+とし、この2つを合わせて「推力らしい」と呼びます。0.3 km は、ほぼ同時刻の新しいペアのばらつき（σ ≈ 0.07〜0.09 km）の約3.5倍です。目安であり、軌道変更があったと断定するものではありません。
+
+**結果。** DIVERGED+UNUSABLE のうち推力らしいものは、11/30 が 233/1,839（12.7%）、12/01 が 200/1,249（16.0%）です。しきい値を 0.2〜0.5 km に変えると 8〜32% の幅になります。
+
+残りの大半は、古い公開データ（中央値 1.1〜1.4 日）と一緒に起きていて、ずれはほぼ進行方向だけです。これは周期のずれが時間とともに育つときの形です。予測されない長半径の差×経過日数で、観測された誤差の約7割（中央値 0.67〜0.74）を説明できます。
+
+注意が2つあります。推力らしい機体は、新しいデータと、動いている高度帯（350〜450 km と 500〜540 km）に集中しています。また、区間全体にわたる弱い連続推力は、この方法では抗力のモデル誤差と区別できません。
+
+**TRUST が 55.0% から 62.7% に動いた理由**
+- **方法の変更ではありません。** 同じコードで両日の結果を完全に再現できました。
+- **軌道変更でもありません。** 推力らしい機体は 631 から 526 に減っただけで、影響は1ポイント未満です。
+- **約半分（+4.0 ポイント）は古さの構成の違いです。** 2回の取得時刻が 23:33 JST と 10:28 JST で約11時間違ったため、データの古さの分布が変わりました。
+- **残りの半分（+4.7 ポイント）は、同じ古さでも一致が良くなったことです。** 12〜24時間の区分では TRUST が 33.5% から 45.8% に上がりました。
+
+教訓は、**割合は取得時刻に左右される**ことです。日々の比較には取得時刻をそろえる必要があります。毎日の取得は朝（01:30 UTC ごろ）に固定し、履歴の表に取得時刻を表示します。
+
+**層別。** 6桁の NORAD 番号（新しい衛星）は中央値 8.7 km で、5桁の 2.9 km より大きくなっています。打ち上げから30日以内は 13.4 km、1年以上は 2.5 km です。
+
+### 4. 接近の包絡線（共分散を使わない近似）
+各物体の最接近時刻での包絡線は max（実測の誤差, 同じ古さ区分の P90）です。2機の包絡線の合計と比べます。合計は単純な足し算で、二乗和の平方根（RSS）より保守的です。
+
+「25 km 未満が 6,343 組」は、**組（Starlink 1機×相手1個）の数**です。危険な接近の数ではありません。組の数は距離の2乗にほぼ比例し（1 / 5 / 10 / 25 / 50 km 未満で 12 / 332 / 1,123 / 6,343 / 28,006 組）、混んだ高度帯でランダムにすれ違うだけで生まれる数です。
+
+25 km 未満ではほぼ全部が「範囲内」になります。包絡線の合計そのものが約 42 km あるためです。つまりこのラベルの意味は「公開データでは判断できない」です。P50 / P99 / 25 km で切らない場合 / RSS での感度分析は英語版の表のとおりです。
+
+### 5. 検証
+- **SGP4 の検証。** Vallado の検証セット（python-sgp4 同梱）で、C++ 版と純 Python 版の両方を確かめました。666 時点で最大差は 0.12 mm（参照ファイルの表示桁の分）です。実際に使う OMM 経路と TLE 経路の差は 1 m 未満です。
+- **独立な再計算。** 無作為に選んだ 300 機を、生データから純 Python 版 SGP4 と numpy で計算し直しました。公開値との最大差は 0.00005 km（四捨五入の分）です。
+- **見落としの確認。** 300 機について 60 秒刻みのスクリーニングを1秒刻みの総当たりと比べました。25 km 未満の取りこぼしは 0 件（177/177）、50 km 未満は 755/756 です。
+- **最接近時刻の精密化。** 収束しなかった件数を数えるようにしました（12/01 は 29,777 件中 12 件）。
+- **テスト。** `tests/` に約40件あり、`python -m pytest tests` で実行できます。CI は手動実行のみで、CelesTrak には接続しません。
+
+### 6. 欠測日（1台運用のリスク）
+- 記録が取れなかった日は**欠測**として明示します。理由は `history/YYYY-MM-DD/missing.json` に書けます。
+- **補間も、後日のデータでの穴埋めもしません。**
+- 手動の予備ワークフローは、その日（UTC）にまだ取得していない場合に限って実行できます。その場合は予備で取得したことをコミットメッセージに残します。
+- 傾向を出すときは、期間内の欠測日数を必ず書きます。
+
+### 7. 限界
+衝突確率も共分散もありません。運用には使えません。比較はエポックの1時点だけです。接近の相手は一部の物体だけです。記録はまだ2日分です。

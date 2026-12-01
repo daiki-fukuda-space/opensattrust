@@ -78,7 +78,7 @@ const anEn = e => { const s = analogy(e)[2]; return /^(about|almost)/.test(s) ? 
 
 // ---------- classes ----------
 const G = [
-  { k: 'TRUST', ja: '使える', c: 'var(--trust)', ruleJa: 'ずれ5km未満、かつ公開データが1.5日より新しい', ruleEn: 'error < 5 km and public GP younger than 1.5 d',
+  { k: 'TRUST', ja: '使える', c: 'var(--trust)', ruleJa: 'ずれ5km以下、かつ公開データが1.5日より新しい', ruleEn: 'error ≤ 5 km and public GP younger than 1.5 d',
     sayJa: '地図どおりの場所にいる。安心して見上げてOK。', sayEn: 'Right where the map says. Look up with confidence.' },
   { k: 'WATCH', ja: '注意', c: 'var(--watch)', ruleJa: 'ほかのどれにも当てはまらない', ruleEn: 'none of the others apply',
     sayJa: 'だいたい合っている。でも念のため注意。', sayEn: 'Roughly right, but keep an eye on it.' },
@@ -119,7 +119,7 @@ const V = {
   ca_jst: jst(ca.tca_utc, true), ca_a: ca.star_name, ca_b: ca.other_name, ca_b_year: (X.oid[caB] || '').slice(0, 4),
   ca_b_desc_ja: partnerDesc('ja'), ca_b_desc_en: partnerDesc('en'),
   max_an_ja: anJa(st.max_km), max_an_en: anEn(st.max_km),
-  hist_n: String((D.history || []).length),
+  hist_n: String((D.history || []).filter(h => !h.missing).length),
   ca_miss: fmt(ca.miss_km, 3), ca_speed: fmt(ca.rel_speed_kms, 2), ca_env: fmt(ca.env_sum_km, 1), ca_aenv: fmt(ca.star_env_km, 1), ca_benv: fmt(ca.other_env_km, 1),
   ca_ratio: fmt(ca.env_sum_km / ca.miss_km, 0), ca_an_ja: anJa(ca.miss_km), ca_an_en: anEn(ca.miss_km),
   ap25: fmt(A.n_pairs_miss_lt_25km), ap_within: fmt(A.labels_lt_25km.WITHIN_ENVELOPE), ap_outside: fmt(A.labels_lt_25km.OUTSIDE_ENVELOPE),
@@ -137,11 +137,15 @@ function bind() {
   renderHistory();
 }
 function renderHistory() {
+  // Missing days (no run) are shown as gaps, never interpolated.
   const H = (D.history || []).slice(-14), box = $('#histStrip'); if (!box) return;
-  if (H.length < 2) { box.hidden = true; return; }
+  if (H.filter(h => !h.missing).length < 2) { box.hidden = true; return; }
   box.hidden = false;
-  const max = Math.max(...H.map(h => h.bad_pct), 1);
-  $('#histRows').innerHTML = H.map(h => `<div class="hs-day"><span class="hs-d mono">${h.date.slice(5)}</span>
+  const max = Math.max(...H.filter(h => !h.missing).map(h => h.bad_pct), 1);
+  $('#histRows').innerHTML = H.map(h => h.missing
+    ? `<div class="hs-day hs-missing" title="${T('欠測（記録なし・補間しません）', 'missing (no run; not interpolated)')}"><span class="hs-d mono">${h.date.slice(5)}</span>
+    <span class="hs-gap mono">${T('欠測', 'no data')}</span></div>`
+    : `<div class="hs-day"><span class="hs-d mono">${h.date.slice(5)}</span>
     <span class="hs-bar" style="--h:${(100 * h.trust_pct / 100).toFixed(1)}%;--c:var(--trust)" title="TRUST ${fmt(h.trust_pct, 1)}%"><i></i></span>
     <span class="hs-bar" style="--h:${(100 * h.bad_pct / max).toFixed(1)}%;--c:var(--diverged)" title="DIV+UNUS ${fmt(h.bad_pct, 1)}%"><i></i></span>
     <span class="hs-v mono">${fmt(h.trust_pct, 1)} / ${fmt(h.bad_pct, 1)}</span></div>`).join('');
@@ -515,8 +519,8 @@ function renderResearch() {
     ['data/summary.json', T('第1段階の要約', 'Stage 1 summary'), null], ['data/approaches_summary.json', T('第2段階の要約', 'Stage 2 summary'), null]];
   $('#dl').innerHTML = files.map(([p, d, b]) => `<a href="${p}" download><span class="s">${p.endsWith('csv') ? 'CSV' : 'JSON'}${b ? ' · ' + kb(b) : ''}</span><span class="f">${p.split('/')[1]}</span><span class="d">${d}</span></a>`).join('');
   const H = D.history || [];
-  $('#tHist').innerHTML = th([[T('日付（取得日 UTC）', 'Date (fetch, UTC)')], ['Starlink n', 'n'], ['TRUST %', 'n'], ['DIV+UNUS %', 'n'], ['≥25 km %', 'n'], [T('中央値', 'Median') + ' km', 'n'], ['P90 km', 'n'], ['ISS km', 'n'], ['<25 km', 'n'], ['OUTSIDE', 'n'], [T('最接近', 'Closest') + ' km', 'n']]) +
-    '<tbody>' + H.map(h => `<tr><td class="m">${h.date}</td><td class="n m">${fmt(h.n)}</td><td class="n m">${fmt(h.trust_pct, 1)}</td><td class="n m">${fmt(h.bad_pct, 1)}</td><td class="n m">${h.ge25_pct == null ? '—' : fmt(h.ge25_pct, 1)}</td><td class="n m">${fmt(h.p50, 3)}</td><td class="n m">${fmt(h.p90, 3)}</td><td class="n m">${fmt(h.iss, 3)}</td><td class="n m">${h.ap25 == null ? '—' : fmt(h.ap25)}</td><td class="n m">${h.outside == null ? '—' : fmt(h.outside)}</td><td class="n m">${h.closest == null ? '—' : fmt(h.closest, 3)}</td></tr>`).join('') + '</tbody>';
+  $('#tHist').innerHTML = th([[T('日付（取得日 UTC）', 'Date (fetch, UTC)')], [T('取得時刻 UTC', 'Fetch UTC')], ['Starlink n', 'n'], ['TRUST %', 'n'], ['DIV+UNUS %', 'n'], ['≥25 km %', 'n'], [T('中央値', 'Median') + ' km', 'n'], ['P90 km', 'n'], ['ISS km', 'n'], [T('<25 km の組', 'pairs <25 km'), 'n'], ['OUTSIDE', 'n'], [T('最接近', 'Closest') + ' km', 'n']]) +
+    '<tbody>' + H.map(h => h.missing ? `<tr class="missing"><td class="m">${h.date}</td><td class="m" colspan="11">${T('欠測：この日は記録がありません（補間しません）', 'Missing: no run on this day (never interpolated)')}${h.reason ? ' · ' + h.reason : ''}</td></tr>` : `<tr><td class="m">${h.date}</td><td class="m">${h.fetch_utc || '—'}</td><td class="n m">${fmt(h.n)}</td><td class="n m">${fmt(h.trust_pct, 1)}</td><td class="n m">${fmt(h.bad_pct, 1)}</td><td class="n m">${h.ge25_pct == null ? '—' : fmt(h.ge25_pct, 1)}</td><td class="n m">${fmt(h.p50, 3)}</td><td class="n m">${fmt(h.p90, 3)}</td><td class="n m">${fmt(h.iss, 3)}</td><td class="n m">${h.ap25 == null ? '—' : fmt(h.ap25)}</td><td class="n m">${h.outside == null ? '—' : fmt(h.outside)}</td><td class="n m">${h.closest == null ? '—' : fmt(h.closest, 3)}</td></tr>`).join('') + '</tbody>';
   const fs = D.fit_stats;
   $('#fitNote').textContent = T(`地球儀の位置は表示用の近似です（SGP4から作った軌道の当てはめ。最大ずれの中央値 ${fmt(fs.max_err_km_p50, 1)} km、99% ${fmt(fs.max_err_km_p99, 1)} km）。生のGP/SupGP要素は配布していません。`,
     `Globe positions are a display-only fit sampled from SGP4 (median worst-case deviation ${fmt(fs.max_err_km_p50, 1)} km, 99th percentile ${fmt(fs.max_err_km_p99, 1)} km). Raw GP/SupGP element sets are not redistributed.`);
@@ -545,7 +549,7 @@ function drawCharts() {
     ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(138,144,160,1)';
     [0.1, 1, 10, 100, 1000, 10000].forEach(v => { const x = xs(Math.log10(v)); ctx.fillText(v >= 1000 ? fmt(v / 1000) + 'k' : String(v), x, h - m.b + 16); ctx.fillRect(x, h - m.b, 1, 4); });
     ctx.fillText(T('ずれ（km、対数）', 'error (km, log)'), m.l + pw / 2, h - 4);
-    [[5, 'TRUST < 5', 0], [25, '25', 14], [100, '100', 28]].forEach(([v, l, dy]) => { const x = xs(Math.log10(v)); ctx.strokeStyle = 'rgba(255,181,71,.55)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x, m.t); ctx.lineTo(x, h - m.b); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#ffb547'; ctx.textAlign = 'left'; ctx.fillText(l + ' km', x + 4, m.t + 8 + dy); });
+    [[5, 'TRUST ≤ 5', 0], [25, '25', 14], [100, '100', 28]].forEach(([v, l, dy]) => { const x = xs(Math.log10(v)); ctx.strokeStyle = 'rgba(255,181,71,.55)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x, m.t); ctx.lineTo(x, h - m.b); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#ffb547'; ctx.textAlign = 'left'; ctx.fillText(l + ' km', x + 4, m.t + 8 + dy); });
   }
   const sc = $('#cScatter'), f2 = chartBase(sc); if (!f2) return;
   { const { ctx, w, h } = f2, m = { l: 44, r: 12, t: 16, b: 34 }, pw = w - m.l - m.r, ph = h - m.t - m.b;

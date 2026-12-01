@@ -1,11 +1,14 @@
 # OpenSatTrust
 
-**空の地図は、どこまで本当？ — How true is the public map of the sky?**
+**空の地図は、どこまで本当？ — How true is the public map of the sky?**<br>
+公開の軌道と運用者自身の軌道、その食い違いを毎日はかる / Measuring, every day, how far public orbits and the operators' own orbits disagree.
 
 🌐 **Live site / サイト：<https://daiki-fukuda-space.github.io/opensattrust/>** · Data: [summary.json](https://daiki-fukuda-space.github.io/opensattrust/data/summary.json) · [trust_latest.csv](https://daiki-fukuda-space.github.io/opensattrust/data/trust_latest.csv)
 
 [日本語](#日本語) · [English](#english)
 
+> 📐 **前提 / Premise:** 基準にしている運用者の軌道（SupGP）も**運用者自身のモデル**で、真値ではありません。ここでの「誤差」はすべて**公開 GP と運用者 SupGP の食い違い**です。 The reference (operator SupGP) is **the operator's own model, not ground truth**; every "error" here is the **disagreement between public GP and operator SupGP**. → [METHODOLOGY.md](METHODOLOGY.md)（しきい値の根拠・感度分析・検証 / threshold rationale, sensitivity, verification）
+>
 > ⚠️ **Not a collision probability. Not for operational use.** OpenSatTrust is an independent research and education project built only from public data. It is not affiliated with, endorsed by, or speaking for CelesTrak, the U.S. Space Force, SpaceX, NASA, the IAU, or any satellite operator. See [DISCLAIMER.md](DISCLAIMER.md).
 
 ---
@@ -25,18 +28,18 @@
 | UNUSABLE | 誤差 ≥ 100 km |
 | DIVERGED | 誤差 ≥ 25 km、または 同じ古さの区分の中央値の5倍以上 かつ ≥ 10 km |
 | STALE | age ≥ 2 日 |
-| TRUST | 誤差 < 5 km かつ age < 1.5 日 |
+| TRUST | 誤差 ≤ 5 km かつ age < 1.5 日 |
 | WATCH | 上のどれでもない |
 
-優先順は UNUSABLE ＞ DIVERGED ＞ STALE ＞ WATCH ＞ TRUST。すれ違いの「誤差の幅」は、機体ごとに max(測った誤差, 同じ古さの区分の P90) とし、2機の合計と最接近距離を比べます。
+優先順は UNUSABLE ＞ DIVERGED ＞ STALE ＞ TRUST ＞ WATCH。すれ違いの「誤差の幅」は、機体ごとに max(測った誤差, 同じ古さの区分の P90) とし、2機の合計と最接近距離を比べます。共分散を使わない簡易な近似です。しきい値の根拠と感度分析は [METHODOLOGY.md](METHODOLOGY.md)。
 
 ### 最初の2日間の記録（`history/` の要約から。最新はサイトの「毎日の記録」）
-| 日付 (取得日 UTC) | Starlink 機数 | TRUST | DIVERGED+UNUSABLE | 誤差 ≥ 25 km | 中央値 km | P90 km | ISS km | 25 km 未満のすれ違い |
-|---|---|---|---|---|---|---|---|---|
-| 2026-11-30 | 11,181 | 55.0% | 16.4% | 14.3% | 3.98 | 30.0 | 1.05 | 6,372 |
-| 2026-12-01 | 11,179 | 62.7% | 11.2% | 8.9% | 3.09 | 21.5 | 0.25 | 6,338 |
+| 日付 (取得日 UTC) | 取得時刻 UTC | Starlink 機数 | TRUST | DIVERGED+UNUSABLE | 誤差 ≥ 25 km | 中央値 km | P90 km | ISS km | 25 km 未満の組 |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30 | 14:33 | 11,181 | 55.0% | 16.4% | 14.3% | 3.98 | 30.0 | 1.05 | 6,372 |
+| 2026-12-01 | 01:28 | 11,179 | 62.7% | 11.2% | 8.9% | 3.09 | 21.5 | 0.25 | 6,338 |
 
-1日ごとに数字は動きます。1日分だけで結論を出さないために、毎日同じ方法で記録を続けます（`history/`）。
+1日ごとに数字は動きます。最初の2回は取得時刻が約11時間ずれており、TRUST の差（+7.7 ポイント）の約半分はデータの古さの構成の違いで説明できます（方法の変更でも軌道変更でもありません。[METHODOLOGY.md §3](METHODOLOGY.md)）。「25 km 未満の組」は Starlink 1機×相手1個の**組の数**で、危険な接近の数ではありません。記録できなかった日は「欠測」として示し、補間しません。
 
 ### 使い方
 ```bash
@@ -47,6 +50,8 @@ scripts/run_daily.sh          # CelesTrak から1日1回だけ取得 → 判定 
 cd site && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 再現したいときは `OST_WINDOW_START=2026-12-01T01:28:57+00:00` のように、すれ違い計算の開始時刻を固定できます。
+
+テスト（ネット接続なし）：`pip install -r requirements-dev.txt && python -m pytest tests`。感度分析の再現：`OST_RAW=data/raw python scripts/sensitivity.py`。
 
 ### CelesTrak への配慮
 - **取得するのは1か所だけ**：毎日の計算は1台のメンテナ用マシンで行い、完成したサイトを `gh-pages` に、日次の要約を `history/` に送ります。GitHub のワークフローは手動の予備で、定期実行はしません（CelesTrak に二重の負荷をかけないため）。
@@ -78,18 +83,18 @@ Once a day, OpenSatTrust compares **public orbital data** (CelesTrak GP, for SGP
 | UNUSABLE | error ≥ 100 km |
 | DIVERGED | error ≥ 25 km, or ≥ 5× the inlier median of the same age bin and ≥ 10 km |
 | STALE | age ≥ 2 days |
-| TRUST | error < 5 km and age < 1.5 days |
+| TRUST | error ≤ 5 km and age < 1.5 days |
 | WATCH | none of the above |
 
-Priority: UNUSABLE > DIVERGED > STALE > WATCH > TRUST. For close approaches, each object's envelope is max(measured error, age-bin inlier P90); the pair's envelope sum is compared with the computed miss distance.
+Priority: UNUSABLE > DIVERGED > STALE > TRUST > WATCH. For close approaches, each object's envelope is max(measured error, age-bin inlier P90); the pair's envelope sum is compared with the computed miss distance. This is a covariance-free approximation. Threshold rationale and sensitivity analysis: [METHODOLOGY.md](METHODOLOGY.md).
 
 ### First two days (from `history/`; the live site shows the latest record)
-| Date (fetch, UTC) | Starlink n | TRUST | DIVERGED+UNUSABLE | error ≥ 25 km | median km | P90 km | ISS km | approaches < 25 km |
-|---|---|---|---|---|---|---|---|---|
-| 2026-11-30 | 11,181 | 55.0% | 16.4% | 14.3% | 3.98 | 30.0 | 1.05 | 6,372 |
-| 2026-12-01 | 11,179 | 62.7% | 11.2% | 8.9% | 3.09 | 21.5 | 0.25 | 6,338 |
+| Date (fetch, UTC) | fetch time UTC | Starlink n | TRUST | DIVERGED+UNUSABLE | error ≥ 25 km | median km | P90 km | ISS km | pairs < 25 km |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30 | 14:33 | 11,181 | 55.0% | 16.4% | 14.3% | 3.98 | 30.0 | 1.05 | 6,372 |
+| 2026-12-01 | 01:28 | 11,179 | 62.7% | 11.2% | 8.9% | 3.09 | 21.5 | 0.25 | 6,338 |
 
-The numbers move from day to day. Please don't draw conclusions from a single day — the same method is re-run daily and kept in `history/`.
+The numbers move from day to day. The first two fetches were ~11 h apart; about half of the +7.7-point TRUST change is explained by the different age mix (not by a method change, and not by maneuvers — [METHODOLOGY.md §3](METHODOLOGY.md)). "Pairs < 25 km" counts (Starlink, other) **pairs**, not dangerous conjunctions. Days without a run are shown as missing and never interpolated.
 
 ### Run it
 ```bash
@@ -100,6 +105,8 @@ scripts/run_daily.sh          # one polite fetch from CelesTrak -> score -> scre
 cd site && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 Set `OST_WINDOW_START` (ISO 8601, UTC) to reproduce a past screening window exactly.
+
+Tests (no network): `pip install -r requirements-dev.txt && python -m pytest tests`. Re-run the sensitivity analysis: `OST_RAW=data/raw python scripts/sensitivity.py`.
 
 ### Being polite to CelesTrak
 - **One fetcher only:** the daily run happens on a single maintainer machine, which pushes the built site to `gh-pages` and the daily summaries to `history/`. The GitHub workflow is a manual fallback and is not scheduled, so CelesTrak is never loaded twice.
@@ -113,8 +120,11 @@ Set `OST_WINDOW_START` (ISO 8601, UTC) to reproduce a past screening window exac
 |---|---|
 | `ost/` | fetch, scoring, close-approach screen, reports (Python, sgp4 + numpy) |
 | `site/` | static site source (three.js globe, esbuild); `build_data.py` packs the data |
-| `history/` | one small JSON summary per day (committed) |
+| `history/` | one small JSON summary per day (committed); missing days stay missing |
+| `tests/` | unit tests + SGP4 verification (no network) |
+| `METHODOLOGY.md` | method, thresholds, sensitivity, verification |
 | `.github/workflows/daily.yml` | manual fallback build (not scheduled); the site is served from the `gh-pages` branch |
+| `.github/workflows/tests.yml` | manual test run; never contacts CelesTrak |
 
 ### Data and licences
 - Code: MIT ([LICENSE](LICENSE)).

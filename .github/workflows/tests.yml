@@ -1,0 +1,30 @@
+# OpenSatTrust tests — manual only. Never contacts CelesTrak: all tests use synthetic orbits and the
+# Vallado SGP4 verification set that ships inside the python-sgp4 package.
+name: tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Guard - no network fetch in tests
+        run: |
+          if grep -rnE "celestrak|urlopen|requests\.|fetch\.py" tests/; then echo "tests must not fetch"; exit 1; fi
+      - name: Run tests
+        run: python -m pytest -q tests
+      - name: Package-style entry points import cleanly
+        run: |
+          python -c "import ost.score, ost.approaches, ost.common"

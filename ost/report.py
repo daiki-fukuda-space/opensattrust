@@ -1,6 +1,9 @@
 """Write a bilingual Markdown report and a simple visual HTML page from summary.json + CSV."""
 import csv, html, json, os, sys
-from common import DATA, REPORTS, analogy, LEO_KM_PER_S
+try:  # package style (python -m ost.report) or plain script
+    from .common import DATA, REPORTS, analogy, LEO_KM_PER_S
+except ImportError:
+    from common import DATA, REPORTS, analogy, LEO_KM_PER_S
 
 SUMMARY = os.path.join(DATA, "summary.json")
 CSV_PATH = os.path.join(DATA, "trust_latest.csv")
@@ -70,6 +73,7 @@ def write_md(s, rows):
     dtc_bad = s["n_dtc_bad"]
     max_km = st["max_km"]
     max_name = st["max_name"]
+    max_t = next((float(r["timing_s"]) for r in rows if r["name"] == max_name), max_km / LEO_KM_PER_S)
     ana_ja = analogy(max_km, "ja")
     ana_en = analogy(max_km, "en")
     fetched = s["snapshots"]["sup_snapshots"]
@@ -85,7 +89,7 @@ def write_md(s, rows):
     lines.append("")
     lines.append(f"Of {n:,} Starlink satellites compared, **{trust_n:,} ({pct(trust_n, n):.1f}%)** graded TRUST. **{bad_n:,} ({pct(bad_n, n):.1f}%)** diverged by 25 km or more from the operator orbit (DIVERGED or UNUSABLE).")
     lines.append("")
-    lines.append(f"**いちばん大きいずれ / Largest miss:** {max_name} が **{max_km:,.1f} km**（だいたい{ana_ja} / roughly {ana_en}）。通過時刻に直すと約 **{max_km / LEO_KM_PER_S:.0f} 秒** のずれです（1秒あたり約{LEO_KM_PER_S} km、高度550kmの目安）。")
+    lines.append(f"**いちばん大きいずれ / Largest miss:** {max_name} が **{max_km:,.1f} km**（だいたい{ana_ja} / roughly {ana_en}）。通過時刻に直すと約 **{max_t:.0f} 秒** のずれです（進行方向のずれ÷軌道速度。3次元の距離ではありません）/ about **{max_t:.0f} s** of timing error (along-track arc ÷ orbital speed).")
     lines.append("")
     if dtc.get("n"):
         lines.append(f"**スマホ直結（Direct to Cell, [DTC]）:** {dtc['n']:,}機中、大きくずれまたは使えないのは **{dtc_bad:,}機**。中央値 {dtc['p50_km']} km、最大 {dtc['max_km']} km（{dtc['max_name']}）。")
@@ -182,6 +186,7 @@ def write_html(s, rows):
     bad_n = g.get("DIVERGED", 0) + g.get("UNUSABLE", 0)
     dtc = s["starlink_dtc"]
     max_km = st["max_km"]
+    max_t = next((float(r["timing_s"]) for r in rows if r["name"] == st["max_name"]), max_km / LEO_KM_PER_S)
     ana_ja = analogy(max_km, "ja")
     ana_en = analogy(max_km, "en")
 
@@ -302,8 +307,8 @@ html[lang="en"] .ja, html[lang="ja"] .en {{ display:none; }}
   <div class="hero">
     <p class="verdict ja">Starlink {n:,}機のうち、<em>使える</em>のは {trust_n:,}機（{pct(trust_n,n):.1f}%）。<em>大きくずれ / 使えない</em>のは {bad_n:,}機（{pct(bad_n,n):.1f}%）。</p>
     <p class="verdict en">Of {n:,} Starlink satellites, {trust_n:,} ({pct(trust_n,n):.1f}%) grade TRUST. {bad_n:,} ({pct(bad_n,n):.1f}%) are DIVERGED or UNUSABLE (25 km+ off the operator orbit).</p>
-    <p class="note ja">いちばん大きいずれは {html.escape(st['max_name'])} の <strong>{max_km:,.1f} km</strong>（だいたい{html.escape(ana_ja)}）。通過時刻にすると約 {max_km / LEO_KM_PER_S:.0f} 秒です。</p>
-    <p class="note en">Largest miss: {html.escape(st['max_name'])} at <strong>{max_km:,.1f} km</strong> (roughly {html.escape(ana_en)}), about {max_km / LEO_KM_PER_S:.0f} seconds of timing error.</p>
+    <p class="note ja">いちばん大きいずれは {html.escape(st['max_name'])} の <strong>{max_km:,.1f} km</strong>（だいたい{html.escape(ana_ja)}）。通過時刻にすると約 {max_t:.0f} 秒です（進行方向のずれ÷軌道速度）。</p>
+    <p class="note en">Largest miss: {html.escape(st['max_name'])} at <strong>{max_km:,.1f} km</strong> (roughly {html.escape(ana_en)}), about {max_t:.0f} seconds of timing error (along-track arc ÷ orbital speed).</p>
     <div class="bar" aria-hidden="true">{''.join(segs)}</div>
     <ul class="legend">{legend}</ul>
   </div>

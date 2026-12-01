@@ -16,7 +16,10 @@ Etiquette, following https://celestrak.org/usage-policy.php :
 import csv, gzip, io, os, sys, time, urllib.error, urllib.request
 from datetime import timedelta
 
-from common import LOCAL_RAW, load_config, list_snapshots, utcnow
+try:  # package style (python -m ost.fetch) or plain script
+    from .common import LOCAL_RAW, load_config, list_snapshots, utcnow
+except ImportError:
+    from common import LOCAL_RAW, load_config, list_snapshots, utcnow
 
 GP_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP={g}&FORMAT=csv"
 SUP_URL = "https://celestrak.org/NORAD/elements/supplemental/sup-gp.php?FILE={f}&FORMAT=csv"

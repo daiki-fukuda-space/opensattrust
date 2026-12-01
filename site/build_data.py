@@ -177,11 +177,51 @@ def pack_ap(M):
 
 
 def history_rows():
-    """One row per day from ../history/YYYY-MM-DD/{summary,approaches_summary}.json (written by run_site.sh / the workflow)."""
+    """One row per calendar day (UTC fetch date) from ../history/YYYY-MM-DD/{summary,approaches_summary}.json.
+
+    Missing-day policy (METHODOLOGY.md §6): every calendar day between the first and the last
+    recorded day gets a row. A day with no summary is emitted as {"date", "missing": True} (with
+    the optional reason from history/YYYY-MM-DD/missing.json). Values are never interpolated."""
+    import datetime as _dt
     hdir = os.environ.get("OST_HISTORY", os.path.join(ROOT, "history"))
-    out = []
+    out = {}
     if not os.path.isdir(hdir):
-        return out
+        return []
+    for day in sorted(os.listdir(hdir)):
+        try:
+            _dt.date.fromisoformat(day)
+        except ValueError:
+            continue
+        sp, ap_ = os.path.join(hdir, day, "summary.json"), os.path.join(hdir, day, "approaches_summary.json")
+        mp = os.path.join(hdir, day, "missing.json")
+        if not os.path.exists(sp):
+            reason = None
+            if os.path.exists(mp):
+                reason = (json.load(open(mp, encoding="utf-8")) or {}).get("reason")
+            out[day] = {"date": day, "missing": True, "reason": reason}
+            continue
+        sm = json.load(open(sp, encoding="utf-8")); s_ = sm["starlink"]; g_ = s_["grades"]
+        fetched = ((sm.get("snapshots") or {}).get("gp_snapshots") or [{}])[0].get("fetched_utc", "")
+        row = {"date": day, "missing": False, "fetch_utc": fetched[11:16] or None,
+               "n": s_["n"], "trust_pct": round(100 * g_.get("TRUST", 0) / s_["n"], 2),
+               "bad_pct": round(100 * (g_.get("DIVERGED", 0) + g_.get("UNUSABLE", 0)) / s_["n"], 2),
+               "ge25_pct": sm.get("starlink_err_ge_25_pct"), "p50": s_["p50_km"], "p90": s_["p90_km"],
+               "iss": (sm.get("station") or {}).get("p50_km"), "ap25": None, "outside": None, "closest": None}
+        if os.path.exists(ap_):
+            am = json.load(open(ap_, encoding="utf-8"))
+            row.update(ap25=am["n_pairs_miss_lt_25km"], outside=am["labels_lt_25km"]["OUTSIDE_ENVELOPE"], closest=am["closest"]["miss_km"] if am.get("closest") else None)
+        out[day] = row
+    if not out:
+        return []
+    days = sorted(out)
+    d0, d1 = _dt.date.fromisoformat(days[0]), _dt.date.fromisoformat(days[-1])
+    rows = []
+    d = d0
+    while d <= d1:
+        k = d.isoformat()
+        rows.append(out.get(k) or {"date": k, "missing": True, "reason": None})
+        d += _dt.timedelta(days=1)
+    return rows
     for day in sorted(os.listdir(hdir)):
         sp, ap_ = os.path.join(hdir, day, "summary.json"), os.path.join(hdir, day, "approaches_summary.json")
         if not os.path.exists(sp):

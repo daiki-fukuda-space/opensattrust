@@ -2,7 +2,10 @@
 import csv, html, json, os, sys
 from datetime import datetime, timedelta, timezone
 
-from common import DATA, REPORTS, analogy
+try:  # package style (python -m ost.approaches_report) or plain script
+    from .common import DATA, REPORTS, analogy
+except ImportError:
+    from common import DATA, REPORTS, analogy
 
 SUMMARY = os.path.join(DATA, "approaches_summary.json")
 CSV_PATH = os.path.join(DATA, "approaches_latest.csv")

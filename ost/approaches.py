@@ -39,11 +39,18 @@ import numpy as np
 from sgp4.api import Satrec, SatrecArray
 from sgp4 import omm
 
-from common import (
-    DATA, OSA_RAW, LOCAL_RAW, AGE_EDGES, AGE_LABELS,
-    utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
-    read_snapshot, age_bin, write_json,
-)
+try:  # package style (python -m ost.approaches, pytest) ...
+    from .common import (
+        DATA, OSA_RAW, LOCAL_RAW, AGE_LABELS, ISS_NORAD,
+        utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
+        read_snapshot, age_bin, write_json, percentile,
+    )
+except ImportError:  # ... or plain script (cd ost && python approaches.py)
+    from common import (
+        DATA, OSA_RAW, LOCAL_RAW, AGE_LABELS, ISS_NORAD,
+        utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
+        read_snapshot, age_bin, write_json, percentile,
+    )
 
 MU_KM3_S2 = 398600.4418  # Earth GM, two-body radius check only
 SCREEN_KM = 50.0         # keep pairs whose linear miss in a 60 s step is under this
@@ -52,6 +59,9 @@ STORE_KM = 50.0          # write every refined miss under this to CSV
 STEP_S = 60
 WINDOW_H = 24
 ALT_PAD_KM = 80.0        # pad on two-body perigee/apogee overlap
+STALE_FLOOR_AGE_D = 4.0  # fallback envelope gets a floor when the public GP is this old ...
+STALE_FLOOR_KM = 25.0    # ... of this many km (no inliers exist for such old elements)
+COLOC_DT_S, COLOC_DM_KM = 2.0, 1.0  # co-located modules: same Starlink within 2 s and 1 km
 TRUST_CSV = os.path.join(DATA, "trust_latest.csv")
 SUMMARY_JSON = os.path.join(DATA, "summary.json")
 OUT_CSV = os.path.join(DATA, "approaches_latest.csv")
@@ -89,7 +99,7 @@ def category_of(name, snap_name):
     n = (name or "").upper()
     if "STARLINK" in n:
         return "starlink"
-    if snap_name == "stations" or "ISS" in n:
+    if snap_name == "stations":
         return "station"
     if snap_name == "cosmos-2251-debris":
         return "debris"
@@ -121,12 +131,14 @@ def satrec(row):
 def load_latest_gp():
     roots, gp_snaps = require_osa_layout()
     by_id = {}
+    n_bad = 0
     for s in gp_snaps:
         for row in read_snapshot(s["path"]):
             try:
                 norad = int(row["NORAD_CAT_ID"])
                 ep = parse_epoch(row["EPOCH"])
             except (KeyError, ValueError):
+                n_bad += 1
                 continue
             name = row.get("OBJECT_NAME") or ""
             cat = category_of(name, s["name"])
@@ -155,7 +167,10 @@ def load_latest_gp():
         ],
         "roots": roots,
         "n_unique": len(by_id),
+        "n_malformed_rows_skipped": n_bad,
     }
+    if n_bad:
+        print(f"WARNING: skipped {n_bad} malformed GP rows (no NORAD id or epoch)")
     return by_id, meta
 
 
@@ -183,26 +198,28 @@ def load_trust():
     return trust, envelope
 
 
-def p90_for_age(age_days, envelope):
+def p90_for_age(age_days, envelope, key="p90_km"):
+    """Envelope statistic (default: inlier P90) for the age bin of `age_days`.
+    `key` lets the sensitivity analysis swap in p50_km / p99_km / all_p90_km."""
     _, label = age_bin(max(age_days, 0.0))
     ev = envelope.get(label) or {}
-    p90 = ev.get("p90_km")
+    p90 = ev.get(key)
     if p90 is not None:
         return float(p90), label
-    # No inliers in this bin (e.g. 4–10 d tonight). Use the last bin that
-    # has a P90, and a 25 km floor when the public GP is 4+ days old.
+    # No inliers in this bin (4–10 d and 10 d+ usually have none). Use the oldest bin that
+    # has a value, with a STALE_FLOOR_KM floor when the public GP is STALE_FLOOR_AGE_D+ days old.
     for lab in reversed(AGE_LABELS):
         ev = envelope.get(lab) or {}
-        if ev.get("p90_km") is not None:
-            floor = 25.0 if age_days >= 4.0 else 0.0
-            return max(float(ev["p90_km"]), floor), lab + "+fallback"
+        if ev.get(key) is not None:
+            floor = STALE_FLOOR_KM if age_days >= STALE_FLOOR_AGE_D else 0.0
+            return max(float(ev[key]), floor), lab + "+fallback"
     return None, label
 
 
-def envelope_for(obj, tca, trust, envelope):
+def envelope_for(obj, tca, trust, envelope, key="p90_km"):
     """Return (env_km, source, grade, measured_err_km, age_days)."""
     age = (tca - obj["epoch"]).total_seconds() / 86400.0
-    p90, bin_label = p90_for_age(age, envelope)
+    p90, bin_label = p90_for_age(age, envelope, key)
     t = trust.get(obj["norad"])
     if t:
         measured = float(t["err_km"])
@@ -262,10 +279,25 @@ def linear_dmin_and_t(r0, v0, dt):
     return dmin, tstar
 
 
-def screen_pairs(star_r, star_v, oth_r, oth_v, step_s, screen_km, times, star_ok, oth_ok):
-    """Return list of (star_i, other_j, t_index, linear_miss_km).
+def overlap_mask(star_objs, oth_objs, pad):
+    """(n_star, n_other) bool: two-body [perigee, apogee] ranges overlap within `pad` km.
+    Objects whose range cannot be computed are kept (we do not drop what we cannot judge)."""
+    def rng(objs):
+        a = np.array([o["radii"] if o.get("radii") else (np.nan, np.nan) for o in objs], dtype=float).reshape(-1, 2)
+        return a[:, 0], a[:, 1]
+    spe, sap = rng(star_objs)
+    ope, oap = rng(oth_objs)
+    with np.errstate(invalid="ignore"):
+        sep = (sap[:, None] + pad < ope[None, :]) | (oap[None, :] + pad < spe[:, None])
+    unknown = np.isnan(spe)[:, None] | np.isnan(ope)[None, :]
+    return ~sep | unknown
 
-    Processes one 'other' at a time to keep memory modest.
+
+def screen_pairs(star_r, star_v, oth_r, oth_v, step_s, screen_km, times, star_ok, oth_ok, mask=None):
+    """Return list of (star_i, other_j, t_index, linear_miss_km, t_offset_s).
+
+    Processes one 'other' at a time to keep memory modest. If `mask` (n_star, n_other) is given,
+    only Starlink rows with mask[:, j] are screened against other j (altitude prefilter first).
     """
     ns, nt, _ = star_r.shape
     no = oth_r.shape[0]
@@ -274,12 +306,16 @@ def screen_pairs(star_r, star_v, oth_r, oth_v, step_s, screen_km, times, star_ok
     for j in range(no):
         if not np.any(oth_ok[j]):
             continue
-        r0x = star_r[:, :, 0] - oth_r[j, :, 0]
-        r0y = star_r[:, :, 1] - oth_r[j, :, 1]
-        r0z = star_r[:, :, 2] - oth_r[j, :, 2]
-        v0x = star_v[:, :, 0] - oth_v[j, :, 0]
-        v0y = star_v[:, :, 1] - oth_v[j, :, 1]
-        v0z = star_v[:, :, 2] - oth_v[j, :, 2]
+        idx = np.arange(ns) if mask is None else np.flatnonzero(mask[:, j])
+        if idx.size == 0:
+            continue
+        sr, sv = star_r[idx], star_v[idx]
+        r0x = sr[:, :, 0] - oth_r[j, :, 0]
+        r0y = sr[:, :, 1] - oth_r[j, :, 1]
+        r0z = sr[:, :, 2] - oth_r[j, :, 2]
+        v0x = sv[:, :, 0] - oth_v[j, :, 0]
+        v0y = sv[:, :, 1] - oth_v[j, :, 1]
+        v0z = sv[:, :, 2] - oth_v[j, :, 2]
         rv = r0x * v0x + r0y * v0y + r0z * v0z
         vv = v0x * v0x + v0y * v0y + v0z * v0z
         tstar = np.zeros_like(rv)
@@ -303,7 +339,7 @@ def screen_pairs(star_r, star_v, oth_r, oth_v, step_s, screen_km, times, star_ok
             if prev is None or d < prev[0]:
                 by_star[i] = (d, k, float(tstar[i, k]))
         for i, (d, k, ts) in by_star.items():
-            out.append((i, j, k, d, ts))
+            out.append((int(idx[i]), j, k, d, ts))
     return out
 
 
@@ -315,39 +351,33 @@ def state_at(sat, t):
     return np.array(r, dtype=np.float64), np.array(v, dtype=np.float64)
 
 
-def refine_tca(sat_a, sat_b, t0, t_lo, t_hi, iters=8):
-    """Iterate linear TCA from SGP4 states. Returns (tca, miss_km, rel_speed_kms) or None."""
+def refine_tca(sat_a, sat_b, t0, t_lo, t_hi, iters=8, tol_s=0.05):
+    """Newton-like TCA refinement: t <- t - (r·v)/(v·v) on SGP4 relative states, clamped to
+    [t_lo, t_hi]. Returns (tca, miss_km, rel_speed_kms, converged) or None if SGP4 fails.
+    `converged` is False when the step never fell below tol_s within `iters` iterations."""
     t = t0
     last = None
     for _ in range(iters):
-        if t < t_lo:
-            t = t_lo
-        if t > t_hi:
-            t = t_hi
+        t = min(max(t, t_lo), t_hi)
         ra, va = state_at(sat_a, t)
         rb, vb = state_at(sat_b, t)
         if ra is None or rb is None:
             return None
         r = ra - rb
         v = va - vb
-        miss = float(np.linalg.norm(r))
-        speed = float(np.linalg.norm(v))
-        last = (t, miss, speed)
+        last = (t, float(np.linalg.norm(r)), float(np.linalg.norm(v)), False)
         vv = float(np.dot(v, v))
         if vv < 1e-12:
-            break
+            return last[:3] + (True,)
         dt = -float(np.dot(r, v)) / vv
-        if abs(dt) < 0.05:
-            t = t + timedelta(seconds=dt)
-            ra, va = state_at(sat_a, t)
-            rb, vb = state_at(sat_b, t)
+        t_new = min(max(t + timedelta(seconds=dt), t_lo), t_hi)
+        if abs(dt) < tol_s or t_new == t:
+            ra, va = state_at(sat_a, t_new)
+            rb, vb = state_at(sat_b, t_new)
             if ra is None or rb is None:
-                break
-            r = ra - rb
-            v = va - vb
-            last = (t, float(np.linalg.norm(r)), float(np.linalg.norm(v)))
-            break
-        t = t + timedelta(seconds=dt)
+                return last
+            return (t_new, float(np.linalg.norm(ra - rb)), float(np.linalg.norm(va - vb)), True)
+        t = t_new
     return last
 
 
@@ -381,12 +411,9 @@ def collapse_colocated(rows, dt_s=2.0, dm_km=1.0):
             o = rows[j]
             if o["star_norad"] != r["star_norad"]:
                 break
-            if abs((o["tca"] - r["tca"]).total_seconds()) > dt_s:
-                # later rows for this star may still be close in time if
-                # the sort key is (star, tca); once tca drifts past dt, stop.
-                if (o["tca"] - r["tca"]).total_seconds() > dt_s:
-                    break
-                continue
+            # rows are sorted by (star, tca), so o["tca"] >= r["tca"]: once past dt_s, stop.
+            if (o["tca"] - r["tca"]).total_seconds() > dt_s:
+                break
             if abs(o["miss_km"] - r["miss_km"]) <= dm_km:
                 cluster.append(o)
                 used[j] = True
@@ -401,25 +428,64 @@ def envelope_stats(subset):
     envs = sorted(r["env_sum_km"] for r in subset if r.get("env_sum_km") is not None)
     if not envs:
         return {"n": 0}
-    def pct(p):
-        if len(envs) == 1:
-            return envs[0]
-        i = (p / 100) * (len(envs) - 1)
-        lo, hi = int(i), int(round(i + 1e-12) if False else __import__("math").ceil(i) if i != int(i) else int(i))
-        lo = int(__import__("math").floor(i)); hi = int(__import__("math").ceil(i))
-        if lo == hi:
-            return envs[lo]
-        w = i - lo
-        return envs[lo] * (1 - w) + envs[hi] * w
     return {
         "n": len(envs),
         "min_km": round(envs[0], 3),
-        "p50_km": round(pct(50), 3),
-        "p90_km": round(pct(90), 3),
+        "p50_km": round(percentile(envs, 50), 3),
+        "p90_km": round(percentile(envs, 90), 3),
         "max_km": round(envs[-1], 3),
         "n_env_ge_25": sum(1 for e in envs if e >= 25.0),
     }
 
+
+def make_row(a, b, tca, miss, speed, trust, envelope, key="p90_km"):
+    """One approach row (Starlink a vs other b) with envelopes and label."""
+    env_a, src_a, grade_a, meas_a, age_a = envelope_for(a, tca, trust, envelope, key)
+    env_b, src_b, grade_b, meas_b, age_b = envelope_for(b, tca, trust, envelope, key)
+    if env_a is None or env_b is None:
+        label, env_sum = "ENVELOPE_UNKNOWN", None
+    else:
+        env_sum = env_a + env_b
+        label = "WITHIN_ENVELOPE" if miss < env_sum else "OUTSIDE_ENVELOPE"
+    r3 = lambda x: None if x is None else round(x, 3)
+    return {
+        "tca_utc": tca.isoformat(timespec="milliseconds"),
+        "tca": tca,
+        "miss_km": round(miss, 3),
+        "rel_speed_kms": round(speed, 3),
+        "label": label,
+        "env_sum_km": r3(env_sum),
+        "star_norad": a["norad"],
+        "star_name": a["name"],
+        "star_grade": grade_a or "",
+        "star_err_km": r3(meas_a),
+        "star_env_km": r3(env_a),
+        "star_env_source": src_a,
+        "star_dtc": a["dtc"],
+        "star_six_digit": a["six_digit"],
+        "other_norad": b["norad"],
+        "other_name": b["name"],
+        "other_category": b["category"],
+        "other_grade": grade_b or "",
+        "other_err_km": r3(meas_b),
+        "other_env_km": r3(env_b),
+        "other_env_source": src_b,
+        "star_age_days_at_tca": round(age_a, 4),
+        "other_age_days_at_tca": round(age_b, 4),
+    }
+
+
+def unique_and_collapse(rows):
+    """Keep the closest TCA per (Starlink, other) pair, then collapse co-located modules."""
+    best = {}
+    for r in rows:
+        key = (r["star_norad"], r["other_norad"])
+        prev = best.get(key)
+        if prev is None or r["miss_km"] < prev["miss_km"]:
+            best[key] = r
+    rows = sorted(best.values(), key=lambda r: (r["miss_km"], r["tca_utc"]))
+    rows, n_colocated = collapse_colocated(rows, COLOC_DT_S, COLOC_DM_KM)
+    return sorted(rows, key=lambda r: (r["miss_km"], r["tca_utc"])), n_colocated
 
 
 def relabel_existing():
@@ -462,52 +528,11 @@ def relabel_existing():
             refined = refine_tca(sats[star_n], sats[oth_n], t_guess, t_start, t_end)
             if refined is None:
                 continue
-            tca, miss, speed = refined
+            tca, miss, speed, _conv = refined
             if miss >= STORE_KM or not math.isfinite(miss):
                 continue
-            a, b = by_id[star_n], by_id[oth_n]
-            env_a, src_a, grade_a, meas_a, age_a = envelope_for(a, tca, trust, envelope)
-            env_b, src_b, grade_b, meas_b, age_b = envelope_for(b, tca, trust, envelope)
-            if env_a is None or env_b is None:
-                label, env_sum = "ENVELOPE_UNKNOWN", None
-            else:
-                env_sum = env_a + env_b
-                label = "WITHIN_ENVELOPE" if miss < env_sum else "OUTSIDE_ENVELOPE"
-            raw_rows.append({
-                "tca_utc": tca.isoformat(timespec="milliseconds"),
-                "tca": tca,
-                "miss_km": round(miss, 3),
-                "rel_speed_kms": round(speed, 3),
-                "label": label,
-                "env_sum_km": None if env_sum is None else round(env_sum, 3),
-                "star_norad": a["norad"],
-                "star_name": a["name"],
-                "star_grade": grade_a or "",
-                "star_err_km": None if meas_a is None else round(meas_a, 3),
-                "star_env_km": None if env_a is None else round(env_a, 3),
-                "star_env_source": src_a,
-                "star_dtc": a["dtc"],
-                "star_six_digit": a["six_digit"],
-                "other_norad": b["norad"],
-                "other_name": b["name"],
-                "other_category": b["category"],
-                "other_grade": grade_b or "",
-                "other_err_km": None if meas_b is None else round(meas_b, 3),
-                "other_env_km": None if env_b is None else round(env_b, 3),
-                "other_env_source": src_b,
-                "star_age_days_at_tca": round(age_a, 4),
-                "other_age_days_at_tca": round(age_b, 4),
-            })
-    # unique pairs then co-located collapse
-    best = {}
-    for r in raw_rows:
-        key = (r["star_norad"], r["other_norad"])
-        earlier = best.get(key)
-        if earlier is None or r["miss_km"] < earlier["miss_km"]:
-            best[key] = r
-    rows = sorted(best.values(), key=lambda r: (r["miss_km"], r["tca_utc"]))
-    rows, n_colocated = collapse_colocated(rows)
-    rows = sorted(rows, key=lambda r: (r["miss_km"], r["tca_utc"]))
+            raw_rows.append(make_row(by_id[star_n], by_id[oth_n], tca, miss, speed, trust, envelope))
+    rows, n_colocated = unique_and_collapse(raw_rows)
     print(f"relabeled {len(raw_rows)} rows -> {len(rows)} after unique+collapse (removed colocated {n_colocated})")
     return rows, n_colocated, previous_summary, meta, t_start, t_end, trust, envelope
 
@@ -539,7 +564,7 @@ def write_outputs(rows, n_colocated, n_refine_fail, n_coarse, meta, t_start, t_e
     sub25 = count_le(REPORT_KM)
     sub10 = count_le(10.0)
     sub50 = count_le(STORE_KM)
-    iss = [r for r in sub25 if "ISS" in (r["other_name"] or "").upper() or r["other_norad"] == 25544]
+    iss = [r for r in sub25 if r["other_norad"] == ISS_NORAD]
     dtc = [r for r in sub25 if r["star_dtc"]]
     by_cat = {}
     for r in sub25:
@@ -600,11 +625,15 @@ def write_outputs(rows, n_colocated, n_refine_fail, n_coarse, meta, t_start, t_e
             "Public GP only, SGP4. Coarse 60 s grid + linear-motion miss in each step; "
             "refine by iterating SGP4 and the linear TCA formula. Envelope at TCA is "
             "max(OpenSatTrust measured GP-vs-operator deviation, Starlink inlier P90 "
-            "for the public-GP age at TCA). Objects without a measured deviation use "
-            "the P90 estimate only (25 km floor when the public GP is 4+ days old). "
-            "Co-located station modules / visiting vehicles that meet the same Starlink "
-            "within 2 s and 1 km are counted once. Label WITHIN_ENVELOPE if miss < "
-            "env(A)+env(B). No covariance, no collision probability, not operational CA."
+            "for the public-GP age at TCA; inliers = deviation < 25 km, so this P90 is "
+            "optimistic). Objects without a measured deviation use the P90 estimate only; "
+            "age bins without inliers fall back to the oldest bin with a P90, with a 25 km "
+            "floor when the public GP is 4+ days old. Co-located station modules / visiting "
+            "vehicles that meet the same Starlink within 2 s and 1 km are counted once. "
+            "Counts are (Starlink, other) PAIRS with a computed miss below the limit, one "
+            "row per pair per window. Label WITHIN_ENVELOPE if miss < env(A)+env(B) "
+            "(a linear sum, more conservative than a root-sum-square). No covariance, "
+            "no collision probability, not operational CA."
         ),
         "disclaimer": (
             "Not for operational collision avoidance. A WITHIN_ENVELOPE label means "
@@ -632,13 +661,18 @@ def write_outputs(rows, n_colocated, n_refine_fail, n_coarse, meta, t_start, t_e
 
 
 def main():
-    # OST_WINDOW_START (ISO 8601, UTC) makes a re-run reproducible; default is now.
+    # The 24 h window starts at the GP snapshot's fetch time, so re-running the same snapshot gives the
+    # same answer (it used to start at run time, so a re-run hours later changed the counts).
+    # OST_WINDOW_START (ISO 8601, UTC) overrides it.
+    objects, meta = load_latest_gp()
     ws = os.environ.get("OST_WINDOW_START")
-    t_start = datetime.fromisoformat(ws) if ws else utcnow()
+    if ws:
+        t_start = datetime.fromisoformat(ws)
+    else:
+        t_start = max(datetime.fromisoformat(g["fetched_utc"]) for g in meta["gp_snapshots"])
     if t_start.tzinfo is None:
         t_start = t_start.replace(tzinfo=timezone.utc)
     t_end = t_start + timedelta(hours=WINDOW_H)
-    objects, meta = load_latest_gp()
     trust, envelope = load_trust()
 
     star_objs = [o for o in objects.values() if o["category"] == "starlink"]
@@ -646,10 +680,6 @@ def main():
     star_objs.sort(key=lambda o: o["norad"])
     other_objs.sort(key=lambda o: o["norad"])
 
-    # Perigee/apogee prefilter: keep an 'other' if it overlaps at least one Starlink.
-    # Then, when screening, we still check per pair? For speed, filter others first
-    # against the union of Starlink radius ranges (expanded). Better: pair-level
-    # mask after we have arrays — cheap. Compute a boolean matrix of overlap.
     print(f"catalog: {len(star_objs)} Starlink, {len(other_objs)} other (unique NORAD)")
 
     star_keep, star_sats = build_group(star_objs)
@@ -657,13 +687,11 @@ def main():
     n_init_dropped = (len(star_objs) - len(star_keep)) + (len(other_objs) - len(oth_all))
     print(f"sgp4 init ok: {len(star_keep)} Starlink, {len(oth_all)} other (dropped {n_init_dropped})")
     oth_keep, oth_sats = oth_all, oth_sats_all
+    if not star_keep or not oth_keep:
+        raise SystemExit("approaches: nothing to screen (no Starlink or no other objects)")
 
-    # Pair-level altitude overlap mask (n_star, n_other)
-    overlap = np.zeros((len(star_keep), len(oth_keep)), dtype=bool)
-    for j, b in enumerate(oth_keep):
-        for i, a in enumerate(star_keep):
-            if altitudes_overlap(a, b, ALT_PAD_KM):
-                overlap[i, j] = True
+    # Pair-level altitude overlap mask (n_star, n_other), vectorised; applied BEFORE screening.
+    overlap = overlap_mask(star_keep, oth_keep, ALT_PAD_KM)
     n_overlap_others = int(overlap.any(axis=0).sum())
     n_overlap_pairs = int(overlap.sum())
     print(f"altitude overlap (pad {ALT_PAD_KM:.0f} km): {n_overlap_pairs:,} pairs, {n_overlap_others} other objects")
@@ -672,7 +700,7 @@ def main():
     keep_j = [j for j in range(len(oth_keep)) if overlap[:, j].any()]
     oth_keep = [oth_keep[j] for j in keep_j]
     oth_sats = [oth_sats[j] for j in keep_j]
-    overlap = overlap[:, keep_j] if keep_j else overlap[:, 0:0]
+    overlap = overlap[:, keep_j]
     print(f"after dropping non-overlapping others: {len(oth_keep)}")
 
     n_steps = int(WINDOW_H * 3600 // STEP_S) + 1
@@ -685,190 +713,41 @@ def main():
     n_oth_fail = int((~oth_ok).any(axis=1).sum())
     print(f"propagation done (objects with any SGP4 fail in window: star {n_star_fail}, other {n_oth_fail})")
 
-    # Zero-out (nan already) and skip non-overlapping pairs inside the screen loop
-    # by passing only overlapping star indices per other — actually easier to
-    # nan-mask star rows that don't overlap this other.
-    raw = screen_pairs(star_r, star_v, oth_r, oth_v, STEP_S, SCREEN_KM, times, star_ok, oth_ok)
-    # Apply altitude prefilter
-    raw = [c for c in raw if overlap[c[0], c[1]]]
+    raw = screen_pairs(star_r, star_v, oth_r, oth_v, STEP_S, SCREEN_KM, times, star_ok, oth_ok, mask=overlap)
     print(f"coarse candidates (linear miss < {SCREEN_KM:.0f} km): {len(raw)}")
 
     rows = []
     n_refine_fail = 0
+    n_not_converged = 0
     for i, j, k, lin_miss, t_off in raw:
         t_guess = times[k] + timedelta(seconds=float(t_off))
         refined = refine_tca(star_sats[i], oth_sats[j], t_guess, t_start, t_end)
         if refined is None:
             n_refine_fail += 1
             continue
-        tca, miss, speed = refined
+        tca, miss, speed, converged = refined
+        if not converged:
+            n_not_converged += 1
         if not (t_start <= tca <= t_end) or miss >= STORE_KM or not math.isfinite(miss):
             continue
-        a, b = star_keep[i], oth_keep[j]
-        env_a, src_a, grade_a, meas_a, age_a = envelope_for(a, tca, trust, envelope)
-        env_b, src_b, grade_b, meas_b, age_b = envelope_for(b, tca, trust, envelope)
-        if env_a is None or env_b is None:
-            label = "ENVELOPE_UNKNOWN"
-            env_sum = None
-        else:
-            env_sum = env_a + env_b
-            label = "WITHIN_ENVELOPE" if miss < env_sum else "OUTSIDE_ENVELOPE"
-        rows.append({
-            "tca_utc": tca.isoformat(timespec="milliseconds"),
-            "tca": tca,
-            "miss_km": round(miss, 3),
-            "rel_speed_kms": round(speed, 3),
-            "label": label,
-            "env_sum_km": None if env_sum is None else round(env_sum, 3),
-            "star_norad": a["norad"],
-            "star_name": a["name"],
-            "star_grade": grade_a or "",
-            "star_err_km": None if meas_a is None else round(meas_a, 3),
-            "star_env_km": None if env_a is None else round(env_a, 3),
-            "star_env_source": src_a,
-            "star_dtc": a["dtc"],
-            "star_six_digit": a["six_digit"],
-            "other_norad": b["norad"],
-            "other_name": b["name"],
-            "other_category": b["category"],
-            "other_grade": grade_b or "",
-            "other_err_km": None if meas_b is None else round(meas_b, 3),
-            "other_env_km": None if env_b is None else round(env_b, 3),
-            "other_env_source": src_b,
-            "star_age_days_at_tca": round(age_a, 4),
-            "other_age_days_at_tca": round(age_b, 4),
-        })
+        rows.append(make_row(star_keep[i], oth_keep[j], tca, miss, speed, trust, envelope))
 
-    # Unique pair: keep the closest TCA if a pair appears twice (grid edge cases).
-    best = {}
-    for r in rows:
-        key = (r["star_norad"], r["other_norad"])
-        prev = best.get(key)
-        if prev is None or r["miss_km"] < prev["miss_km"]:
-            best[key] = r
-    rows = sorted(best.values(), key=lambda r: (r["miss_km"], r["tca_utc"]))
-    print(f"refined unique pairs with miss < {STORE_KM:.0f} km: {len(rows)} (refine fail {n_refine_fail})")
-    rows, n_colocated = collapse_colocated(rows)
-    rows = sorted(rows, key=lambda r: (r["miss_km"], r["tca_utc"]))
-    print(f"after collapsing co-located station modules / visiting vehicles: {len(rows)} (removed {n_colocated})")
-
-    os.makedirs(DATA, exist_ok=True)
-    with open(OUT_CSV, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
-        w.writeheader()
-        for r in rows:
-            out = dict(r)
-            out.pop("tca", None)
-            # DictWriter wants strings for bools consistently
-            out["star_dtc"] = "True" if r["star_dtc"] else "False"
-            out["star_six_digit"] = "True" if r["star_six_digit"] else "False"
-            for k in ("star_err_km", "star_env_km", "other_err_km", "other_env_km", "env_sum_km"):
-                if out[k] is None:
-                    out[k] = ""
-            w.writerow(out)
-
-    def count_le(limit):
-        return [r for r in rows if r["miss_km"] < limit]
-
-    def by_label(subset):
-        d = {"WITHIN_ENVELOPE": 0, "OUTSIDE_ENVELOPE": 0, "ENVELOPE_UNKNOWN": 0}
-        for r in subset:
-            d[r["label"]] = d.get(r["label"], 0) + 1
-        return d
-
-    sub25 = count_le(REPORT_KM)
-    sub10 = count_le(10.0)
-    sub50 = count_le(STORE_KM)
-    iss = [r for r in sub25 if "ISS" in (r["other_name"] or "").upper() or r["other_norad"] == 25544]
-    dtc = [r for r in sub25 if r["star_dtc"]]
-    by_cat = {}
-    for r in sub25:
-        by_cat[r["other_category"]] = by_cat.get(r["other_category"], 0) + 1
-
-    def pack(r):
-        return {
-            "tca_utc": r["tca_utc"],
-            "miss_km": r["miss_km"],
-            "rel_speed_kms": r["rel_speed_kms"],
-            "label": r["label"],
-            "env_sum_km": r["env_sum_km"],
-            "star_norad": r["star_norad"],
-            "star_name": r["star_name"],
-            "star_grade": r["star_grade"],
-            "star_env_km": r["star_env_km"],
-            "star_dtc": r["star_dtc"],
-            "other_norad": r["other_norad"],
-            "other_name": r["other_name"],
-            "other_category": r["other_category"],
-            "other_env_km": r["other_env_km"],
-            "other_env_source": r["other_env_source"],
-        }
-
-    generated = utcnow()
-    jst = generated.astimezone(timezone(timedelta(hours=9)))
-    summary = {
-        "project": "OpenSatTrust approaches (stage 2)",
-        "generated_utc": generated.isoformat(timespec="seconds"),
-        "generated_jst": jst.strftime("%Y-%m-%d %H:%M JST"),
-        "window_start_utc": t_start.isoformat(timespec="milliseconds"),
-        "window_end_utc": t_end.isoformat(timespec="milliseconds"),
-        "window_hours": WINDOW_H,
-        "coarse_step_s": STEP_S,
-        "screen_km": SCREEN_KM,
-        "report_km": REPORT_KM,
-        "store_km": STORE_KM,
-        "altitude_pad_km": ALT_PAD_KM,
-        "snapshots": meta,
-        "n_starlink": len(star_keep),
-        "n_other_in_catalog": len(other_objs),
-        "n_other_overlapping_altitude": len(oth_keep),
-        "n_sgp4_init_dropped": n_init_dropped,
-        "n_coarse_candidates": len(raw),
-        "n_refine_fail": n_refine_fail,
-        "n_pairs_miss_lt_10km": len(sub10),
-        "n_pairs_miss_lt_25km": len(sub25),
-        "n_pairs_miss_lt_50km": len(sub50),
-        "labels_lt_25km": by_label(sub25),
-        "labels_lt_10km": by_label(sub10),
-        "labels_lt_50km": by_label(sub50),
-        "other_category_lt_25km": by_cat,
-        "n_iss_lt_25km": len(iss),
-        "n_dtc_starlink_lt_25km": len(dtc),
-        "n_colocated_removed": n_colocated,
-        "envelope_sum_lt_25km": envelope_stats(sub25),
-        "envelope_sum_lt_10km": envelope_stats(sub10),
-        "closest": pack(rows[0]) if rows else None,
-        "closest25": [pack(r) for r in sub25[:25]],
-        "iss_approaches_lt_25km": [pack(r) for r in iss[:10]],
-        "method": (
-            "Public GP only, SGP4. Coarse 60 s grid + linear-motion miss in each step; "
-            "refine by iterating SGP4 and the linear TCA formula. Envelope at TCA is "
-            "max(OpenSatTrust measured GP-vs-operator deviation, Starlink inlier P90 "
-            "for the public-GP age at TCA). Objects without a measured deviation use "
-            "the P90 estimate only. Label WITHIN_ENVELOPE if miss < env(A)+env(B). "
-            "No covariance, no collision probability, not operational CA."
-        ),
-        "disclaimer": (
-            "Not for operational collision avoidance. A WITHIN_ENVELOPE label means "
-            "the computed miss is smaller than the public-data error envelope, so "
-            "public GP alone cannot tell whether the objects are truly that close. "
-            "An OUTSIDE_ENVELOPE label is not a 'safe' claim. Personal research, "
-            "unaffiliated with SpaceX, NASA, CelesTrak, or any employer."
-        ),
-        "credit": "Orbital data: CelesTrak GP (celestrak.org). No extra download; reuses the same daily snapshot.",
-    }
-    write_json(OUT_JSON, summary)
-    lab = summary["labels_lt_25km"]
-    print(
-        f"<25 km: {len(sub25)}  (within {lab['WITHIN_ENVELOPE']}, "
-        f"outside {lab['OUTSIDE_ENVELOPE']}, unknown {lab['ENVELOPE_UNKNOWN']}); "
-        f"<10 km: {len(sub10)}; ISS <25 km: {len(iss)}"
+    n_refined = len(rows)
+    rows, n_colocated = unique_and_collapse(rows)
+    print(f"refined pairs with miss < {STORE_KM:.0f} km: {n_refined} -> {len(rows)} unique after "
+          f"collapsing co-located modules (removed {n_colocated}); refine fail {n_refine_fail}, "
+          f"not converged {n_not_converged}")
+    write_outputs(
+        rows, n_colocated, n_refine_fail, len(raw), meta, t_start, t_end,
+        extra={
+            "n_starlink": len(star_keep),
+            "n_other_in_catalog": len(other_objs),
+            "n_other_overlapping_altitude": len(oth_keep),
+            "n_sgp4_init_dropped": n_init_dropped,
+            "n_refine_not_converged": n_not_converged,
+            "n_overlap_pairs_screened": n_overlap_pairs,
+        },
     )
-    if rows:
-        c = rows[0]
-        print(f"closest: {c['miss_km']} km  {c['star_name']} vs {c['other_name']}  {c['label']}  {c['tca_utc']}")
-    print(f"wrote {OUT_CSV}")
-    print(f"wrote {OUT_JSON}")
     return 0
 
 

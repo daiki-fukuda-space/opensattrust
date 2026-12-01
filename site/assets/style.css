@@ -461,3 +461,8 @@ html[lang=en] .why h3{font-family:var(--f-display);font-size:26px;font-weight:60
 .og .hero-copy{top:52%}
 .og .brand-tag{display:none}
 .foot-links{margin:0 0 .6em}.foot-links a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(241,233,216,.35)}.foot-links a:hover{color:#ffb547}
+/* missing-day gaps in the daily record (never interpolated) */
+.hs-missing .hs-gap{grid-row:1;grid-column:1 / span 2;height:56px;width:24px;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;font-size:9px;color:var(--muted,#8a90a0);border:1px dashed var(--line);opacity:.8}
+tr.missing td{color:var(--muted,#8a90a0);font-style:italic}
+.hero-sub{margin-top:.4rem;opacity:.92;font-size:.95em}
+.r-block.premise{border-left:3px solid #ffb547;padding-left:14px}

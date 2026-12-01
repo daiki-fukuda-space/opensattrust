@@ -2,7 +2,7 @@
 data/
 reports/
 _site/
-site/node_modules/
+site/node_modules
 site/data/
 site/assets/app.js
 site/assets/data-core.js

@@ -19,6 +19,11 @@ def strip(o):
 s = json.load(open(os.path.join(D, "summary.json"), encoding="utf-8"))
 day = s["snapshots"]["gp_snapshots"][0]["fetched_utc"][:10]
 out = os.path.join(H, day)
+# A recorded day is never silently rewritten by a later re-run of the same snapshot (first write wins).
+# Set OST_HISTORY_OVERWRITE=1 to replace it deliberately (e.g. after a documented method fix).
+if os.path.exists(os.path.join(out, "summary.json")) and os.environ.get("OST_HISTORY_OVERWRITE") != "1":
+    print("history exists, kept as recorded:", out)
+    sys.exit(0)
 os.makedirs(out, exist_ok=True)
 st = [r for r in csv.DictReader(open(os.path.join(D, "trust_latest.csv"), encoding="utf-8")) if r["category"] == "starlink"]
 ge25 = sum(float(r["err_km"]) >= 25 for r in st)

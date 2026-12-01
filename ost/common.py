@@ -16,8 +16,11 @@ def load_config():
     with open(CONFIG, encoding="utf-8") as f:
         return json.load(f)
 
-# Approximate LEO speed at ~550 km altitude (circular), for a timing analogy only.
+# Approximate LEO speed at ~550 km altitude (circular); fallback for the timing analogy only.
 LEO_KM_PER_S = 7.6
+ISS_NORAD = 25544
+# Warn when the GP and SupGP files were fetched this far apart (they should come from one fetch).
+MAX_FETCH_SKEW_H = 3.0
 
 # Age bins in days. Edges are inclusive on the right except the last.
 AGE_EDGES = [0.0, 0.125, 0.5, 1.0, 2.0, 4.0, 10.0, 99.0]
@@ -93,8 +96,12 @@ def age_bin(age_days):
     return len(AGE_LABELS) - 1, AGE_LABELS[-1]
 
 
-def timing_s(err_km):
-    return round(err_km / LEO_KM_PER_S, 1)
+def timing_s(along_km, speed_kms=None):
+    """'How many seconds early/late' the public orbit puts the satellite: along-track (arc) error
+    divided by the orbital speed (the satellite's own |v| when known). Radial/cross-track parts
+    are not a timing error, so they are excluded. Approximation; see METHODOLOGY.md."""
+    v = speed_kms if speed_kms else LEO_KM_PER_S
+    return round(abs(along_km) / v, 1)
 
 
 # Rough distance analogies, labelled as だいたい / roughly.
