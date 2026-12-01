@@ -1,0 +1,17 @@
+{
+  "gp_groups": {
+    "stations": "station",
+    "visual": "bright",
+    "cosmos-2251-debris": "debris",
+    "starlink": "starlink"
+  },
+  "supgp_files": [
+    "iss",
+    "starlink"
+  ],
+  "max_age_days": 10.0,
+  "min_age_days": 0.02,
+  "supgp_max_rms_km": 1.0,
+  "user_agent": "OpenSatTrust/1.0 (non-commercial research; one fetch per day)",
+  "min_hours_between_fetches": 20
+}

@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use OpenSatTrust or its derived data, please cite it as below, and credit CelesTrak (celestrak.org) for the orbital data."
+title: "OpenSatTrust: a daily public-vs-operator orbit accuracy check"
+repository-code: "https://github.com/daiki-fukuda-space/opensattrust"
+url: "https://daiki-fukuda-space.github.io/opensattrust/"
+type: software
+authors:
+  - name: "OpenSatTrust contributors"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-01"
+abstract: >-
+  OpenSatTrust compares public CelesTrak GP orbits (SGP4) with operator-provided Supplemental GP orbits
+  (SpaceX for Starlink, NASA for the ISS) once per day, grades every object into five trust classes,
+  and attaches an error envelope to a public-data-only 24-hour close-approach screen.
+  Not a collision probability; not for operational use.
+keywords:
+  - space situational awareness
+  - orbit accuracy
+  - SGP4
+  - Starlink
+  - CelesTrak
+  - open data
+references:
+  - type: data
+    title: "CelesTrak GP and Supplemental GP data"
+    authors:
+      - name: "CelesTrak"
+    url: "https://celestrak.org"

@@ -1,0 +1,130 @@
+# OpenSatTrust daily build: one polite CelesTrak fetch per day -> score -> site -> GitHub Pages.
+#
+# Safety switch: nothing runs on the schedule until the repository variable OST_DAILY is set to "on"
+# (Settings -> Secrets and variables -> Actions -> Variables). Manual runs (workflow_dispatch) always work.
+#
+# CelesTrak etiquette (https://celestrak.org/usage-policy.php):
+#   - one download of each file per UTC day; raw files are cached in actions/cache and never committed;
+#   - only the documented gp.php / sup-gp.php CSV endpoints, gzip transfer, identifying User-Agent;
+#   - any non-200 response stops all requests immediately (no retries); the job fails and the
+#     previously deployed site stays online unchanged.
+name: daily
+
+on:
+  schedule:
+    - cron: "41 1 * * *"   # 01:41 UTC = 10:41 JST, off the top of the hour
+  workflow_dispatch:
+    inputs:
+      window_start:
+        description: "Optional OST_WINDOW_START (ISO 8601 UTC) to reproduce a past screening window"
+        required: false
+
+permissions:
+  contents: write    # commit the small history/ summaries
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || vars.OST_DAILY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      built: ${{ steps.site.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          npm ci --prefix site
+
+      - name: Day key
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore today's raw snapshots (if already fetched today)
+        id: rawcache
+        uses: actions/cache/restore@v6
+        with:
+          path: data/raw
+          key: celestrak-raw-${{ steps.day.outputs.day }}
+
+      - name: Fetch from CelesTrak (once per day, stop on any non-200)
+        id: fetch
+        env:
+          OST_USER_AGENT: "OpenSatTrust/1.0 (+${{ github.server_url }}/${{ github.repository }}; non-commercial research; one fetch per day)"
+        run: python ost/fetch.py
+
+      - name: Save raw snapshots to cache
+        if: steps.fetch.outcome == 'success' && steps.rawcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: data/raw
+          key: celestrak-raw-${{ steps.day.outputs.day }}
+
+      - name: Score + screen
+        env:
+          OST_WINDOW_START: ${{ github.event.inputs.window_start }}
+        run: |
+          cd ost
+          python score.py
+          python approaches.py
+          python report.py
+          python approaches_report.py
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Build site
+        id: site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          PUBLISH: "1"
+        run: |
+          python site/tools/save_history.py data history
+          cd site
+          python build_data.py
+          npm run build
+          mkdir -p ../_site
+          cp -r index.html assets data ../_site/
+          cp ../LICENSE ../DATA_NOTICE.md ../DISCLAIMER.md ../_site/
+          rm -f ../_site/assets/*.map
+
+      - name: Commit daily history (small JSON summaries only)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history
+          git diff --cached --quiet || (git commit -m "history: ${{ steps.day.outputs.day }}" && git push)
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

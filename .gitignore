@@ -1,0 +1,14 @@
+# raw CelesTrak element sets are never committed (fetched daily, cached in Actions)
+data/
+reports/
+_site/
+site/node_modules/
+site/data/
+site/assets/app.js
+site/assets/data-core.js
+site/assets/orbits.js
+site/shots/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
