@@ -106,7 +106,7 @@
 
   <!-- HUD: legend / filters -->
   <div class="hud hud-legend" aria-label="Trust classes">
-    <div class="hud-title mono"><span class="ja">信頼ランク · クリックで絞り込み</span><span class="en">Trust class · click to filter</span></div>
+    <div class="hud-title mono"><span class="ja">信頼ランク（地図上の全物体・ISS含む）· クリックで絞り込み</span><span class="en">Trust class (all objects on the map, incl. ISS) · click to filter</span></div>
     <ul id="legend"></ul>
     <form class="finder" id="finder" role="search" autocomplete="off">
       <label for="findInput" class="sr"><span class="ja">衛星を探す</span><span class="en">Find a satellite</span></label>
@@ -393,6 +393,7 @@
     <div class="r-block">
       <h3 class="r-h"><span class="mono">R0</span> <span class="ja">日ごとの記録</span><span class="en">Daily record</span></h3>
       <div class="tbl-wrap"><table class="tbl" id="tHist"></table></div>
+      <p class="ja">各日の行は、その日に最初に記録した値をそのまま残します。あとで手法を直しても過去の行は書き換えないため、最新日の行が上の最新の値とわずかに違うことがあります。</p><p class="en">Each day’s row keeps the values first recorded that day. Later method changes never rewrite past rows, so the latest row can differ slightly from the current figures above.</p>
     </div>
 
     <div class="r-block" id="method">
