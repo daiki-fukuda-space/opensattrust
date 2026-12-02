@@ -10,7 +10,7 @@ Redistribution note: the site does NOT ship raw GP/SupGP element sets. For the g
 display-only fit (circular-ish orbit with secular drift) sampled from SGP4 over the screening window.
 Typical fit error is a few km (see `fit_stats` in data-core.js). Not for any operational use.
 """
-import base64, csv, gzip, json, os, re, shutil, sys
+import base64, csv, gzip, json, math, os, re, shutil, sys
 from datetime import datetime, timezone
 
 import numpy as np
@@ -103,7 +103,7 @@ SRC = ["starlink", "stations", "visual", "cosmos-2251-debris"]
 obj = {k: [] for k in ["norad", "name", "oid", "gpH"]}
 flags = []
 prev_launch = None
-TF = np.full((N, 4), np.nan, dtype=np.float32)  # err, radial, along, age (timing = err / 7.6 km/s, as in common.py)
+TF = np.full((N, 5), np.nan, dtype=np.float32)  # err, radial, along, age, timing_signed_s (+ = public orbit ahead = early)
 for k, n in enumerate(nor):
     row, src = gp[n]
     t = trust.get(n)
@@ -120,7 +120,10 @@ for k, n in enumerate(nor):
     dtc = 1 if (t and t["dtc"] == "True") else 0
     six = 1 if n >= 100000 else 0
     if t:
-        TF[k] = [float(t["err_km"]), float(t["radial_km"]), float(t["along_km"]), float(t["age_days"])]
+        # timing_signed_s is a newer column; older CSVs get it from the same definition (sign of the along arc x timing_s)
+        ts = t.get("timing_signed_s")
+        ts = float(ts) if ts not in (None, "") else math.copysign(float(t["timing_s"]), float(t["along_arc_km"]))
+        TF[k] = [float(t["err_km"]), float(t["radial_km"]), float(t["along_km"]), float(t["age_days"]), ts]
     srcI = SRC.index(src) if src in SRC else 0
     # two base64-alphabet chars per object: (g+1) + 6*dtc + 12*six (<24), then src + 4*orbit_ok (<8)
     flags.append(B64[(g + 1) + 6 * dtc + 12 * six] + B64[srcI + 4 * int(ok[k])])

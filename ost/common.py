@@ -104,6 +104,14 @@ def timing_s(along_km, speed_kms=None):
     return round(abs(along_km) / v, 1)
 
 
+def timing_signed_s(along_km, speed_kms=None):
+    """Signed version of timing_s. Positive = the public orbit puts the satellite AHEAD of the operator
+    orbit along its direction of motion (so it predicts the satellite arrives EARLY); negative = behind
+    (arrives LATE). Same sign as the along-track arc; |value| equals timing_s."""
+    v = speed_kms if speed_kms else LEO_KM_PER_S
+    return round(along_km / v, 1)
+
+
 # Rough distance analogies, labelled as だいたい / roughly.
 # Sources of the place-to-place km are well-known rail/road distances, rounded.
 ANALOGIES = [

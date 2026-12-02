@@ -3,7 +3,7 @@ import pytest
 from sgp4.api import Satrec, WGS72
 
 from ost import score
-from ost.common import age_bin, AGE_LABELS, timing_s, percentile
+from ost.common import age_bin, AGE_LABELS, timing_s, timing_signed_s, percentile
 
 
 # ---------- classify(): boundaries and precedence ----------
@@ -122,3 +122,9 @@ def test_category_by_norad():
     assert score.category_of("ISS (ZARYA)", "x", 25544) == "station"
     assert score.category_of("STARLINK-1", "starlink", 44714) == "starlink"
     assert score.category_of("MISSION ISSUE DEMO", "visual", 12345) == "visual"   # 'ISS' substring no longer matches
+
+
+def test_timing_signed_keeps_sign_and_matches_abs():
+    assert timing_signed_s(76.0, 7.6) == 10.0      # public orbit ahead of operator orbit -> early
+    assert timing_signed_s(-76.0, 7.6) == -10.0    # behind -> late
+    assert abs(timing_signed_s(-33.3, 7.6)) == timing_s(-33.3, 7.6)

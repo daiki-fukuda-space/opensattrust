@@ -75,6 +75,7 @@ FIELDS = [
     "other_norad", "other_name", "other_category", "other_grade", "other_err_km",
     "other_env_km", "other_env_source",
     "star_age_days_at_tca", "other_age_days_at_tca",
+    "env_width_estimated",  # additive: True if either object has no measured error and its envelope width is an age-bin P90 estimate
 ]
 
 
@@ -472,6 +473,7 @@ def make_row(a, b, tca, miss, speed, trust, envelope, key="p90_km"):
         "other_env_source": src_b,
         "star_age_days_at_tca": round(age_a, 4),
         "other_age_days_at_tca": round(age_b, 4),
+        "env_width_estimated": "age_bin_p90_estimated" in (src_a, src_b),
     }
 
 
@@ -609,6 +611,7 @@ def write_outputs(rows, n_colocated, n_refine_fail, n_coarse, meta, t_start, t_e
         "n_pairs_miss_lt_10km": len(sub10),
         "n_pairs_miss_lt_25km": len(sub25),
         "n_pairs_miss_lt_50km": len(sub50),
+        "n_rows_env_width_estimated": sum(1 for r in rows if r.get("env_width_estimated")),  # rows whose envelope uses an age-bin P90 estimate for at least one object
         "labels_lt_25km": by_label(sub25),
         "labels_lt_10km": by_label(sub10),
         "labels_lt_50km": by_label(sub50),

@@ -23,13 +23,13 @@ try:  # package style (python -m ost.score, pytest) ...
     from .common import (
         DATA, OSA_RAW, LOCAL_RAW, LEO_KM_PER_S, AGE_LABELS, ISS_NORAD, MAX_FETCH_SKEW_H,
         utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
-        read_snapshot, percentile, age_bin, timing_s, write_json,
+        read_snapshot, percentile, age_bin, timing_s, timing_signed_s, write_json,
     )
 except ImportError:  # ... or plain script (cd ost && python score.py)
     from common import (
         DATA, OSA_RAW, LOCAL_RAW, LEO_KM_PER_S, AGE_LABELS, ISS_NORAD, MAX_FETCH_SKEW_H,
         utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
-        read_snapshot, percentile, age_bin, timing_s, write_json,
+        read_snapshot, percentile, age_bin, timing_s, timing_signed_s, write_json,
     )
 
 OUT_CSV = os.path.join(DATA, "trust_latest.csv")
@@ -55,6 +55,7 @@ FIELDS = [
     "gp_epoch_utc", "sup_epoch_utc", "age_days", "age_bin",
     "err_km", "radial_km", "along_km", "cross_km", "along_arc_km", "timing_s",
     "sup_rms_km", "ref_poor_fit", "grade", "da_km", "motion", "truth_source", "data_source",
+    "timing_signed_s",  # additive: signed along-track timing; + = public orbit ahead of operator orbit (early)
 ]
 
 
@@ -279,6 +280,7 @@ def compare(gp, sup):
             "cross_km": round(cross, 4),
             "along_arc_km": round(arc, 4),
             "timing_s": timing_s(arc, speed),
+            "timing_signed_s": timing_signed_s(arc, speed),
             "sup_rms_km": None if rms != rms else round(rms, 4),
             # CelesTrak: RMS (km) of CelesTrak's SGP4 fit to the operator ephemeris (~6-8 h span).
             "ref_poor_fit": rms == rms and rms > SUPGP_MAX_RMS_KM,
@@ -411,6 +413,7 @@ def main():
             "relative_floor_km": REL_FLOOR_KM,
         },
         "timing_s_definition": "|along-track arc (in-plane phase angle x radius)| / |operator velocity| = seconds early/late; the 3-D error is NOT used",
+        "timing_signed_s_definition": "along-track arc / |operator velocity|; positive = the public orbit puts the satellite ahead of the operator orbit along its motion (predicts it EARLY), negative = behind (LATE); |timing_signed_s| = timing_s",
         "reference_premise": "Reference = operator-based SupGP (the operator's own SGP4-fitted model), not ground truth. err_km measures public-vs-operator disagreement.",
         "snapshots": meta,
         "n_compared": len(raw_rows),
@@ -436,7 +439,7 @@ def main():
                 "norad": r["norad"], "name": r["name"], "grade": r["grade"],
                 "err_km": r["err_km"], "age_days": r["age_days"],
                 "along_km": r["along_km"], "dtc": r["dtc"], "six_digit": r["six_digit"],
-                "timing_s": r["timing_s"],
+                "timing_s": r["timing_s"], "timing_signed_s": r["timing_signed_s"],
             }
             for r in raw_rows[:20]
         ],

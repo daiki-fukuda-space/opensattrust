@@ -20,6 +20,8 @@ We also record `along_arc_km`, the in-plane phase angle multiplied by the radius
 
 `timing_s = |along_arc_km| / |v|` is the number of seconds the public orbit is early or late. It is 1,907 s for STARLINK-38337. Earlier versions used `3-D error / 7.6 km/s`.
 
+`timing_signed_s = along_arc_km / |v|` keeps the sign (CSV column added in v0.1.1; `timing_s` is unchanged and equals its absolute value). **Sign convention:** the along-track axis points in the direction of motion of the operator (reference) orbit, and the arc is measured from the reference position to the public-GP position. **Positive** means the public orbit puts the satellite *ahead* of the operator orbit, so it predicts the satellite will arrive **early**. **Negative** means it is *behind*, so it predicts arrival **late**. The sign is the sign of `along_arc_km`, which equals the sign of `along_km`.
+
 ### 2. Classes and why each threshold is where it is
 | Class | Rule | Rationale |
 |---|---|---|
@@ -30,6 +32,8 @@ We also record `along_arc_km`, the in-plane phase angle multiplied by the radius
 | WATCH | none of the above | |
 
 The order of precedence is UNUSABLE > DIVERGED > STALE > TRUST > WATCH. Inliers are objects with err < 25 km and a good SupGP fit.
+
+**What TRUST means (and does not).** The class name is kept, but `TRUST` only says that the public GP **agrees with the operator's own model** (within 5 km, with fresh data). It is **not** a guarantee of safety, and **not** a guarantee that the position is accurate: the operator model is itself a prediction, not a measured position (see §0). Do not read TRUST as "safe" or "correct".
 
 **Sensitivity analysis (Starlink class shares, %, day 1 → day 2):**
 
@@ -91,6 +95,7 @@ For each object at the time of closest approach (TCA), the envelope is `max(meas
 - Empty age bins (4–10 d, 10 d+) fall back to the oldest bin that has a P90, with a 25 km floor when the GP is 4+ days old.
 - We label a pair WITHIN when miss < env(A) + env(B). The linear sum is more conservative than a root-sum-square (RSS).
 - There is no covariance and no probability.
+- **Why almost every pair is WITHIN_ENVELOPE.** The partner object (debris, bright objects) has no operator SupGP, so its width is not measured: it is the age-bin inlier P90 of Starlink (an estimate), and that estimate is large (about 21 km each). In the 2026-12-02 data this applies to 27,529 of 27,721 rows (99.3%). Two such widths add up to roughly 42 km, so any pair under about 25 km falls inside. The label therefore mostly says "public data cannot resolve this", not "measured and found within tolerance". The column `env_width_estimated` (True/False, added in v0.1.1) flags every row where at least one object's width is such an estimate; filter on it to see the few rows with measured widths.
 
 **What "6,343 pairs within 25 km" means.** It counts **(Starlink, other) pairs** whose computed public-GP miss is below 25 km at least once in the 24 h window, one row per pair. It is *not* a count of dangerous conjunctions.
 
@@ -138,6 +143,16 @@ Trend statistics must state the number of missing days in their window.
 - Approach partners are limited to cached bright objects, stations and Cosmos 2251 debris; Starlink–Starlink pairs are excluded.
 - Two days of data so far.
 
+
+### 8. Related work
+OpenSatTrust is not the first comparison of public orbit data with operator data. Related work we know of:
+- T. S. Kelso and K. Kuciapinski, "Understanding and Mitigating Data Limitations for Conjunction Assessments", IAC-25-A6.7.1, 76th International Astronautical Congress, Sydney, 2025. [PDF](https://celestrak.org/publications/IAC/2025/IAC-25%2CA6%2C7%2C1%2Cx99453%2CPaper.pdf). Uses CelesTrak's SupGP-vs-GP comparison (RMS difference) to show where public GP lags behind operator data. On one snapshot it reports 1,031 of 8,381 Starlink entries with SupGP (12.3%) with a GP RMS over 25 km.
+- J. Huang, H. Wei and X. Zou, "Accuracy Assessment and Comparative Analysis of Operator Ephemeris and TLE Data for the Starlink Constellation", Geomatics and Information Science of Wuhan University, 2026, DOI 10.13203/j.whugis20260018. [Page](https://ch.whu.edu.cn/en/article/doi/10.13203/j.whugis20260018). Compares Starlink operator ephemerides with TLEs.
+- C. Constant, S. Bhattarai and M. Ziebart, "Limitations of Current Practices in Uncooperative Space Surveillance: Analysis of Mega-Constellation Data Time-Series", AMOS Conference 2023. [PDF](https://amostech.com/TechnicalPapers/2023/Poster/Constant.pdf). Compares TLEs from observation-based (uncooperative) and operator-ephemeris-based (cooperative) data for Starlink and OneWeb; it reports a 72-hour comparison against operator ephemerides and a 400-day time series.
+- H. Krantz, E. C. Pearce and A. Block, "The Steward Observatory LEO Satellite Photometric Survey", PASP 135, 095003 (2023), DOI 10.1088/1538-3873/acf40c. [Page](https://doi.org/10.1088/1538-3873/acf40c). Ground-based optical survey of Starlink and OneWeb satellites that also checks how well available TLEs predict the observed positions.
+
+The comparison itself therefore is not new. What OpenSatTrust adds is a small thing: it repeats the same comparison for the whole constellation **every day, keeps each day's record, and publishes it as a time series** that anyone can reproduce. We have not compared our numbers with those papers and do not claim agreement with them.
+
 ---
 
 ## 日本語
@@ -156,6 +171,8 @@ Trend statistics must state the number of missing days in their window.
 
 `timing_s` は |弧の長さ| ÷ 軌道速度で、公開軌道が何秒早いか遅いかを表します。STARLINK-38337 では 1,907 秒です。以前は「3次元距離 ÷ 7.6 km/s」で計算していました。
 
+`timing_signed_s = along_arc_km ÷ |v|` は符号を残した列です（v0.1.1 で追加。`timing_s` は変えず、その絶対値と同じです）。**符号の決め方：** 進行方向は運用者（基準）軌道の進む向きで、基準位置から公開GP位置までの弧を測ります。**正**は、公開軌道が衛星を運用者軌道より進行方向の**前**に置く＝衛星が**早く**来ると予測する、という意味です。**負**は**後ろ**＝**遅く**来ると予測する、という意味です。符号は `along_arc_km`（`along_km` と同じ符号）のものです。
+
 ### 2. 判定としきい値の根拠
 | 判定 | 条件 | 根拠 |
 |---|---|---|
@@ -164,6 +181,8 @@ Trend statistics must state the number of missing days in their window.
 | STALE | 公開 GP の古さ ≥ 2日 | 古さの中央値は 0.38〜0.40 日で、1.5 日以上は全体の約 6% だけです。 |
 | TRUST | 誤差 **5 km 以下** かつ 古さ < 1.5日 | 5 km は最も新しい区分（0〜3時間）の P90（5.0〜7.0 km）とほぼ同じで、時刻にすると約0.7秒です。 |
 | WATCH | 上のどれでもない | |
+
+**TRUST の意味（と、意味しないこと）。** 名前は残しますが、`TRUST` が示すのは「公開 GP が**運用者自身のモデルと一致している**（誤差5 km 以下で、データも新しい）」ことだけです。**安全の保証ではなく、位置が正確だという保証でもありません。** 運用者のモデルも測った位置ではなく予測だからです（§0）。TRUST を「安全」「正しい」と読まないでください。
 
 感度分析は英語版の表のとおりです。わかったことは3つです。
 - 一番効くのは TRUST の 5 km です。±2 km で TRUST の割合が約7ポイント動きます。
@@ -202,6 +221,8 @@ Trend statistics must state the number of missing days in their window.
 
 25 km 未満ではほぼ全部が「範囲内」になります。包絡線の合計そのものが約 42 km あるためです。つまりこのラベルの意味は「公開データでは判断できない」です。P50 / P99 / 25 km で切らない場合 / RSS での感度分析は英語版の表のとおりです。
 
+**ほぼ全件が WITHIN_ENVELOPE になる理由。** 相手側の物体（デブリや明るい物体）には運用者の SupGP がなく、誤差の幅は測れません。代わりに Starlink の同じ古さの区分の P90（推定値）を使い、その値が大きい（1個あたり約21 km）のです。2026-12-02 のデータでは 27,721 行のうち 27,529 行（99.3%）がこれにあたります。推定の幅を2つ足すと約42 kmになるので、25 km 未満の組はほぼ必ず範囲内に入ります。つまりラベルは「測ったうえで許容内だった」ではなく、「公開データでは判断できない」という意味が大半です。列 `env_width_estimated`（True/False。v0.1.1 で追加）は、少なくとも片方の幅が推定値の行に付きます。これで絞ると、幅を測れた少数の行だけが見えます。
+
 ### 5. 検証
 - **SGP4 の検証。** Vallado の検証セット（python-sgp4 同梱）で、C++ 版と純 Python 版の両方を確かめました。666 時点で最大差は 0.12 mm（参照ファイルの表示桁の分）です。実際に使う OMM 経路と TLE 経路の差は 1 m 未満です。
 - **独立な再計算。** 無作為に選んだ 300 機を、生データから純 Python 版 SGP4 と numpy で計算し直しました。公開値との最大差は 0.00005 km（四捨五入の分）です。
@@ -217,3 +238,12 @@ Trend statistics must state the number of missing days in their window.
 
 ### 7. 限界
 衝突確率も共分散もありません。運用には使えません。比較はエポックの1時点だけです。接近の相手は一部の物体だけです。記録はまだ2日分です。
+
+### 8. 関連研究
+公開軌道データと運用者データを比べる試みは、これが最初ではありません。知っている範囲の先行研究です。
+- T. S. Kelso, K. Kuciapinski「Understanding and Mitigating Data Limitations for Conjunction Assessments」IAC-25-A6.7.1、第76回国際宇宙会議（シドニー、2025）。[PDF](https://celestrak.org/publications/IAC/2025/IAC-25%2CA6%2C7%2C1%2Cx99453%2CPaper.pdf)。CelesTrak の SupGP と GP の比較（RMS の差）で、公開 GP が運用者データに遅れる場面を示しています。ある時点では、SupGP のある Starlink 8,381 件のうち 1,031 件（12.3%）で GP の RMS が 25 km を超えたと報告しています。
+- J. Huang, H. Wei, X. Zou「Accuracy Assessment and Comparative Analysis of Operator Ephemeris and TLE Data for the Starlink Constellation」武漢大学 測絵与信息科学誌、2026、DOI 10.13203/j.whugis20260018。[ページ](https://ch.whu.edu.cn/en/article/doi/10.13203/j.whugis20260018)。Starlink の運用者エフェメリスと TLE を比べています。
+- C. Constant, S. Bhattarai, M. Ziebart「Limitations of Current Practices in Uncooperative Space Surveillance: Analysis of Mega-Constellation Data Time-Series」AMOS 2023。[PDF](https://amostech.com/TechnicalPapers/2023/Poster/Constant.pdf)。観測にもとづく TLE（非協力）と運用者エフェメリスにもとづく TLE（協力）を、Starlink と OneWeb で比べています。運用者エフェメリスとの72時間の比較と、400日の時系列があります。
+- H. Krantz, E. C. Pearce, A. Block「The Steward Observatory LEO Satellite Photometric Survey」PASP 135, 095003（2023）、DOI 10.1088/1538-3873/acf40c。[ページ](https://doi.org/10.1088/1538-3873/acf40c)。Starlink と OneWeb の地上光学観測で、既存の TLE がどれだけ観測位置を予測できたかも調べています。
+
+つまり、比較そのものは新しくありません。OpenSatTrust が足すのはささやかな点で、同じ比較を全機について**毎日くり返し、各日の記録を残し、時系列として公開する**ことです。誰でも再現できます。これらの論文の数値と自分の数値を突き合わせてはおらず、一致しているとも主張しません。
