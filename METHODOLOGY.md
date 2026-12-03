@@ -97,7 +97,7 @@ For each object at the time of closest approach (TCA), the envelope is `max(meas
 - Empty age bins (4–10 d, 10 d+) fall back to the oldest bin that has a P90, with a 25 km floor when the GP is 4+ days old.
 - We label a pair WITHIN when miss < env(A) + env(B). The linear sum is more conservative than a root-sum-square (RSS).
 - There is no covariance and no probability.
-- **Why almost every pair is WITHIN_ENVELOPE.** The partner object (debris, bright objects) has no operator SupGP, so its width is not measured: it is the age-bin inlier P90 of Starlink (an estimate), and that estimate is large (about 21 km each). In the 2026-12-02 data this applies to 27,529 of 27,721 rows (99.3%). Two such widths add up to roughly 42 km, so any pair under about 25 km falls inside. The label therefore mostly says "public data cannot resolve this", not "measured and found within tolerance". The column `env_width_estimated` (True/False, added in v0.1.1) flags every row where at least one object's width is such an estimate; filter on it to see the few rows with measured widths.
+- **Why almost every pair is WITHIN_ENVELOPE.** The partner object (debris, bright objects) has no operator SupGP, so its width is not measured: it is the age-bin inlier P90 of Starlink (an estimate), and that estimate is large (about 21 km each). In the 2026-12-02 data this applies to 27,529 of 27,721 rows (99.3%). Two such widths add up to roughly 42 km, so any pair under about 25 km falls inside. The label therefore mostly says "public data cannot resolve this", not "measured and found within tolerance". The column `env_width_estimated` (True/False, added in v0.1.1) flags every row where at least one object's width is such an estimate. False means both objects have a measured error; the width actually used can still be the age-bin P90, because each width is max(measured error, age-bin P90). Filter on False to see the few rows where both objects' errors were measured.
 
 **What "6,343 pairs within 25 km" means.** It counts **(Starlink, other) pairs** whose computed public-GP miss is below 25 km at least once in the 24 h window, one row per pair. It is *not* a count of dangerous conjunctions.
 
@@ -225,7 +225,7 @@ The comparison itself therefore is not new. What OpenSatTrust adds is a small th
 
 25 km 未満ではほぼ全部が「範囲内」になります。包絡線の合計そのものが約 42 km あるためです。つまりこのラベルの意味は「公開データでは判断できない」です。P50 / P99 / 25 km で切らない場合 / RSS での感度分析は英語版の表のとおりです。
 
-**ほぼ全件が WITHIN_ENVELOPE になる理由。** 相手側の物体（デブリや明るい物体）には運用者の SupGP がなく、誤差の幅は測れません。代わりに Starlink の同じ古さの区分の P90（推定値）を使い、その値が大きい（1個あたり約21 km）のです。2026-12-02 のデータでは 27,721 行のうち 27,529 行（99.3%）がこれにあたります。推定の幅を2つ足すと約42 kmになるので、25 km 未満の組はほぼ必ず範囲内に入ります。つまりラベルは「測ったうえで許容内だった」ではなく、「公開データでは判断できない」という意味が大半です。列 `env_width_estimated`（True/False。v0.1.1 で追加）は、少なくとも片方の幅が推定値の行に付きます。これで絞ると、幅を測れた少数の行だけが見えます。
+**ほぼ全件が WITHIN_ENVELOPE になる理由。** 相手側の物体（デブリや明るい物体）には運用者の SupGP がなく、誤差の幅は測れません。代わりに Starlink の同じ古さの区分の P90（推定値）を使い、その値が大きい（1個あたり約21 km）のです。2026-12-02 のデータでは 27,721 行のうち 27,529 行（99.3%）がこれにあたります。推定の幅を2つ足すと約42 kmになるので、25 km 未満の組はほぼ必ず範囲内に入ります。つまりラベルは「測ったうえで許容内だった」ではなく、「公開データでは判断できない」という意味が大半です。列 `env_width_estimated`（True/False。v0.1.1 で追加）は、少なくとも片方の幅が推定値の行に付きます。False は両方の機体に実測誤差があるという意味です。ただし各機の幅は max(実測誤差, 年齢区分の P90) なので、使った幅が P90 の場合もあります。False で絞ると、両機の誤差を測れた少数の行だけが見えます。
 
 ### 5. 検証
 - **SGP4 の検証。** Vallado の検証セット（python-sgp4 同梱）で、C++ 版と純 Python 版の両方を確かめました。666 時点で最大差は 0.12 mm（参照ファイルの表示桁の分）です。実際に使う OMM 経路と TLE 経路の差は 1 m 未満です。
