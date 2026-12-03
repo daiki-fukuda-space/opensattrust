@@ -198,7 +198,7 @@ def load_latest_maps(roots=None):
 
 def classify(err, age, p50, trust_km=None, diverged_km=None, unusable_km=None,
              stale_days=None, trust_age_days=None, rel_factor=None, rel_floor_km=None):
-    """Return a grade. Priority: UNUSABLE > DIVERGED > STALE > WATCH > TRUST.
+    """Return a grade. Priority: UNUSABLE > DIVERGED > STALE > TRUST > WATCH.
 
     TRUST: error <= 5 km and public GP younger than 1.5 days. (No other condition;
            see METHODOLOGY.md for why each number is where it is.)
