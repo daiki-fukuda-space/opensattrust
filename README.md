@@ -33,7 +33,7 @@
 
 優先順は UNUSABLE ＞ DIVERGED ＞ STALE ＞ TRUST ＞ WATCH。すれ違いの「誤差の幅」は、機体ごとに max(測った誤差, 同じ古さの区分の P90) とし、2機の合計と最接近距離を比べます。共分散を使わない簡易な近似です。しきい値の根拠と感度分析は [METHODOLOGY.md](METHODOLOGY.md)。
 
-CSV の追加列（既存の列は変えていません）：`trust_latest.csv` の `timing_signed_s`（正＝公開軌道が衛星を運用者軌道より前に置く＝早く来ると予測。絶対値は `timing_s`）、`approaches_latest.csv` の `env_width_estimated`（True＝少なくとも片方の誤差の幅が年齢区分の P90 による推定値）。詳しくは METHODOLOGY.md。
+CSV の追加列（既存の列は変えていません）：`trust_latest.csv` の `timing_signed_s`（正＝公開軌道が衛星を運用者軌道より前に置く＝早く来ると予測。絶対値は `timing_s`）、`approaches_latest.csv` の `env_width_estimated`（True＝少なくとも片方の誤差の幅が年齢区分の P90 による推定値）。詳しくは METHODOLOGY.md。 また、比べる前に CelesTrak の衛星台帳（SATCAT）で落下日がある物体を除外し、件数を `n_objects_excluded_decayed` に出します（既存の列はそのまま）。
 
 ### 最初の2日間の記録（`history/` の要約から。最新はサイトの「毎日の記録」）
 | 日付 (取得日 UTC) | 取得時刻 UTC | Starlink 機数 | TRUST | DIVERGED+UNUSABLE | 誤差 ≥ 25 km | 中央値 km | P90 km | ISS km | 25 km 未満の組 |
@@ -90,7 +90,7 @@ Once a day, OpenSatTrust compares **public orbital data** (CelesTrak GP, for SGP
 
 Priority: UNUSABLE > DIVERGED > STALE > TRUST > WATCH. For close approaches, each object's envelope is max(measured error, age-bin inlier P90); the pair's envelope sum is compared with the computed miss distance. This is a covariance-free approximation. Threshold rationale and sensitivity analysis: [METHODOLOGY.md](METHODOLOGY.md).
 
-Added CSV columns (existing columns unchanged): `timing_signed_s` in `trust_latest.csv` (positive = the public orbit puts the satellite ahead of the operator orbit, i.e. predicts it early; `timing_s` is its absolute value) and `env_width_estimated` in `approaches_latest.csv` (True = at least one object's envelope width is an age-bin P90 estimate, not a measured error). See METHODOLOGY.md.
+Added CSV columns (existing columns unchanged): `timing_signed_s` in `trust_latest.csv` (positive = the public orbit puts the satellite ahead of the operator orbit, i.e. predicts it early; `timing_s` is its absolute value) and `env_width_estimated` in `approaches_latest.csv` (True = at least one object's envelope width is an age-bin P90 estimate, not a measured error). See METHODOLOGY.md. Before comparison, objects with a decay date in the CelesTrak SATCAT are excluded; the count is `n_objects_excluded_decayed` in the summary (existing columns unchanged).
 
 ### First two days (from `history/`; the live site shows the latest record)
 | Date (fetch, UTC) | fetch time UTC | Starlink n | TRUST | DIVERGED+UNUSABLE | error ≥ 25 km | median km | P90 km | ISS km | pairs < 25 km |

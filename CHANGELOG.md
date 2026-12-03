@@ -1,6 +1,7 @@
 # Changelog
 
 ## v0.1.1 — additive changes (unreleased)
+- Before GP/SupGP comparison, objects with a CelesTrak SATCAT `DECAY_DATE` are excluded (`n_objects_excluded_decayed` in the summary). SATCAT is fetched at most once per day; a fetch failure does not stop the run. See METHODOLOGY §1 and [SatChecker #300](https://github.com/iausathub/satchecker/issues/300). Existing CSV columns are unchanged.
 - New CSV column `timing_signed_s` (sign convention in METHODOLOGY §1); `timing_s` unchanged. The site's early/late wording now uses the signed value.
 - New CSV column `env_width_estimated` in `approaches_latest.csv`; METHODOLOGY §4 and the site explain why nearly all pairs are WITHIN_ENVELOPE.
 - METHODOLOGY and the site now state that TRUST means agreement with the operator model, not safety or accuracy.

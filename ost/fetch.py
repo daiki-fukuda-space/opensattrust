@@ -10,16 +10,20 @@ Etiquette, following https://celestrak.org/usage-policy.php :
   * compressed transfer (Accept-Encoding: gzip) and the compact CSV format;
   * an identifying User-Agent with the project URL;
   * a pause between requests;
-  * on ANY non-200 response or network error: stop immediately, no retries, exit non-zero
-    so a human looks at it. Files already saved this run are kept.
+  * on ANY non-200 response or network error for GP/SupGP: stop immediately, no retries,
+    exit non-zero so a human looks at it. Files already saved this run are kept.
+  * SATCAT (https://celestrak.org/pub/satcat.csv) is also fetched at most once per day
+    and cached; a SATCAT failure is a warning only and does not stop the run.
 """
 import csv, gzip, io, os, sys, time, urllib.error, urllib.request
 from datetime import timedelta
 
 try:  # package style (python -m ost.fetch) or plain script
     from .common import LOCAL_RAW, load_config, list_snapshots, utcnow
+    from .satcat import ensure_satcat
 except ImportError:
     from common import LOCAL_RAW, load_config, list_snapshots, utcnow
+    from satcat import ensure_satcat
 
 GP_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP={g}&FORMAT=csv"
 SUP_URL = "https://celestrak.org/NORAD/elements/supplemental/sup-gp.php?FILE={f}&FORMAT=csv"
@@ -94,6 +98,12 @@ def main():
         print(f"saved {kind}/{name}: {n} element sets")
         saved += 1
     print(f"fetch done: {saved} saved")
+    # SATCAT (decayed-object filter): at most once per local day. Failure is a
+    # warning only; scoring still runs.
+    _, satcat_meta = ensure_satcat()
+    if satcat_meta.get("status") != "ok":
+        print(f"WARNING: SATCAT not refreshed ({satcat_meta.get('status')}: {satcat_meta.get('warning')})",
+              file=sys.stderr)
     return 0
 
 

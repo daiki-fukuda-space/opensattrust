@@ -1,7 +1,7 @@
 """Stage 2: screen close approaches from public GP, then label them
 with the OpenSatTrust public-data error envelope.
 
-Scope (cached files only, no new CelesTrak download):
+Scope (reuses the daily GP snapshot and SATCAT cache; no extra download if those already ran):
   Starlink  vs  other objects in the same GP snapshots
   (space stations, bright/visual objects, Cosmos 2251 debris).
   Window: the next 24 hours from run time.
@@ -45,12 +45,14 @@ try:  # package style (python -m ost.approaches, pytest) ...
         utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
         read_snapshot, age_bin, write_json, percentile,
     )
+    from .satcat import ensure_satcat, exclude_decayed
 except ImportError:  # ... or plain script (cd ost && python approaches.py)
     from common import (
         DATA, OSA_RAW, LOCAL_RAW, AGE_LABELS, ISS_NORAD,
         utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
         read_snapshot, age_bin, write_json, percentile,
     )
+    from satcat import ensure_satcat, exclude_decayed
 
 MU_KM3_S2 = 398600.4418  # Earth GM, two-body radius check only
 SCREEN_KM = 50.0         # keep pairs whose linear miss in a 60 s step is under this
@@ -668,6 +670,10 @@ def main():
     # same answer (it used to start at run time, so a re-run hours later changed the counts).
     # OST_WINDOW_START (ISO 8601, UTC) overrides it.
     objects, meta = load_latest_gp()
+    decayed, satcat_meta = ensure_satcat()
+    objects, n_excluded = exclude_decayed(objects, decayed)
+    if n_excluded:
+        print(f"WARNING: excluded {n_excluded} decayed object(s) with a SATCAT DECAY_DATE before screening")
     ws = os.environ.get("OST_WINDOW_START")
     if ws:
         t_start = datetime.fromisoformat(ws)
@@ -749,6 +755,8 @@ def main():
             "n_sgp4_init_dropped": n_init_dropped,
             "n_refine_not_converged": n_not_converged,
             "n_overlap_pairs_screened": n_overlap_pairs,
+            "n_objects_excluded_decayed": n_excluded,
+            "satcat_status": satcat_meta.get("status"),
         },
     )
     return 0

@@ -16,6 +16,8 @@ When the two disagree, the data alone cannot say which one is wrong. We still us
 ### 1. Pipeline
 For each object, we take the latest public GP and the latest SupGP whose epoch had already passed at fetch time. We propagate the GP with SGP4 to the SupGP epoch and compare TEME positions. The result is the 3-D distance plus its radial, along-track and cross-track parts.
 
+Before that comparison, objects that already have a decay date (`DECAY_DATE`) in the [CelesTrak SATCAT](https://celestrak.org/pub/satcat.csv) are excluded. SATCAT is fetched at most once per day and cached. If the fetch fails, the run continues without the filter and records `satcat_status` in `summary.json`. The number excluded is `n_objects_excluded_decayed`. This guard exists because a public “operational” or current-object list can still contain already-decayed objects ([SatChecker #300](https://github.com/iausathub/satchecker/issues/300)).
+
 We also record `along_arc_km`, the in-plane phase angle multiplied by the radius. For errors under 100 km it equals the linear along-track part to within 0.05 km. For very large errors it stays meaningful where the linear part does not: for STARLINK-38337, the 3-D distance is 11,919 km, the linear along-track part is 5,742 km and the arc is 14,567 km.
 
 `timing_s = |along_arc_km| / |v|` is the number of seconds the public orbit is early or late. It is 1,907 s for STARLINK-38337. Earlier versions used `3-D error / 7.6 km/s`.
@@ -166,6 +168,8 @@ The comparison itself therefore is not new. What OpenSatTrust adds is a small th
 
 ### 1. 手順
 各機について、最新の公開 GP と、取得時点でエポックを過ぎていた最新の SupGP を使います。公開 GP を SGP4 で SupGP のエポックまで伝搬し、TEME 座標の位置を比べます。結果は3次元距離と、半径・進行方向・軌道面に垂直な方向の内訳です。
+
+比べる前に、[CelesTrak の衛星台帳（SATCAT）](https://celestrak.org/pub/satcat.csv) で落下日（`DECAY_DATE`）がある物体は除外します。SATCAT は1日1回だけ取得してキャッシュします。取得に失敗した日は除外せず、従来どおり比較し、`summary.json` の `satcat_status` に記録します。除外した件数は `n_objects_excluded_decayed` です。公開の「運用中」一覧にも落下済みが混ざることがあるためです（[SatChecker #300](https://github.com/iausathub/satchecker/issues/300)）。
 
 進行方向のずれは `along_arc_km`（軌道面内の位相角×半径）でも記録します。100 km 未満では、直線で測った進行方向成分との差は 0.05 km 以内です。ずれが非常に大きいと直線の成分は意味を失いますが、弧の長さは意味を保ちます。STARLINK-38337 では、3次元距離が 11,919 km、直線の進行方向成分が 5,742 km、弧の長さが 14,567 km です。
 

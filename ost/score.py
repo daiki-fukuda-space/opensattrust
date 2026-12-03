@@ -25,12 +25,14 @@ try:  # package style (python -m ost.score, pytest) ...
         utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
         read_snapshot, percentile, age_bin, timing_s, timing_signed_s, write_json,
     )
+    from .satcat import ensure_satcat, exclude_decayed
 except ImportError:  # ... or plain script (cd ost && python score.py)
     from common import (
         DATA, OSA_RAW, LOCAL_RAW, LEO_KM_PER_S, AGE_LABELS, ISS_NORAD, MAX_FETCH_SKEW_H,
         utcnow, parse_epoch, jd_of, list_snapshots, latest_by_name,
         read_snapshot, percentile, age_bin, timing_s, timing_signed_s, write_json,
     )
+    from satcat import ensure_satcat, exclude_decayed
 
 OUT_CSV = os.path.join(DATA, "trust_latest.csv")
 OUT_JSON = os.path.join(DATA, "summary.json")
@@ -361,6 +363,17 @@ def grade_rows(raw_rows, envelope, **th):
 
 def main():
     gp, sup, meta = load_latest_maps()
+    decayed, satcat_meta = ensure_satcat()
+    n_common_before = len(set(gp) & set(sup))
+    n_excluded = len((set(gp) & set(sup)) & decayed)
+    gp, n_gp_drop = exclude_decayed(gp, decayed)
+    sup, n_sup_drop = exclude_decayed(sup, decayed)
+    if n_excluded:
+        print(f"WARNING: excluded {n_excluded} decayed object(s) with a SATCAT DECAY_DATE "
+              f"(GP dropped {n_gp_drop}, SupGP dropped {n_sup_drop}) before comparison")
+    elif satcat_meta.get("status") != "ok":
+        print(f"WARNING: SATCAT filter not applied ({satcat_meta.get('status')}: "
+              f"{satcat_meta.get('warning')})")
     raw_rows, n_fail, common = compare(gp, sup)
     envelope = build_envelope(raw_rows)
     grade_rows(raw_rows, envelope)
@@ -418,7 +431,10 @@ def main():
         "snapshots": meta,
         "n_compared": len(raw_rows),
         "n_sgp4_failed": n_fail,
-        "n_common_ids": len(common),
+        "n_common_ids": n_common_before,
+        "n_objects_excluded_decayed": n_excluded,
+        "satcat_status": satcat_meta.get("status"),
+        "satcat_fetched_utc": satcat_meta.get("fetched_utc"),
         "all": stats(raw_rows),
         "starlink": stats(star),
         "starlink_dtc": stats(dtc),
@@ -443,13 +459,13 @@ def main():
             }
             for r in raw_rows[:20]
         ],
-        "credit": "Orbital data: CelesTrak GP and Supplemental GP (celestrak.org). Starlink operator ephemerides originate from SpaceX's public repository and are fitted to SGP4 by CelesTrak. This project is independent and unaffiliated with SpaceX, NASA, CelesTrak, or any employer.",
+        "credit": "Orbital data: CelesTrak GP and Supplemental GP (celestrak.org). Decayed-object filter: CelesTrak SATCAT (celestrak.org/pub/satcat.csv). Starlink operator ephemerides originate from SpaceX's public repository and are fitted to SGP4 by CelesTrak. This project is independent and unaffiliated with SpaceX, NASA, CelesTrak, or any employer.",
         "disclaimer": "Not for operational collision avoidance. No covariance, no collision probability, no maneuver assertion. Personal research using only public data.",
     }
     write_json(OUT_JSON, summary)
 
     g = summary["starlink"]["grades"]
-    print(f"compared {len(raw_rows)} objects (Starlink {len(star)}, DTC {len(dtc)}, 6-digit {len(six)}; sgp4 fail {n_fail})")
+    print(f"compared {len(raw_rows)} objects (Starlink {len(star)}, DTC {len(dtc)}, 6-digit {len(six)}; sgp4 fail {n_fail}; excluded decayed {n_excluded})")
     print(f"Starlink grades: {dict(g)}")
     print(f"Starlink median {summary['starlink']['p50_km']} km, p90 {summary['starlink']['p90_km']} km, max {summary['starlink']['max_km']} km ({summary['starlink']['max_name']})")
     print(f"wrote {OUT_CSV}")

@@ -412,8 +412,8 @@
       <div class="method-cols">
         <div>
           <h4 class="ja">第1段階：信頼ランク</h4><h4 class="en">Stage 1: trust classes</h4>
-          <p class="ja">各機について最新の公開GPを、取得時点ですでに過ぎていた最新の運用者SupGPのエポックまでSGP4で伝搬し、TEME座標の位置を比べます。差を半径（R）・進行方向（A）・軌道面に垂直（C）に分けます。基準はStarlinkがSpaceXの、ISSがNASAの公開エフェメリスをCelesTrakがSGP4にあてはめたもの（SupGP）で、真値ではありません。</p>
-          <p class="en">For each object, the latest public GP is propagated with SGP4 to the epoch of the latest operator SupGP that had already occurred at fetch time; TEME positions are compared and the difference is split into radial (R), along-track (A) and cross-track (C). The reference is the operator ephemeris (SpaceX for Starlink, NASA for the ISS) fitted to SGP4 by CelesTrak (SupGP); it is not ground truth.</p>
+          <p class="ja">各機について最新の公開GPを、取得時点ですでに過ぎていた最新の運用者SupGPのエポックまでSGP4で伝搬し、TEME座標の位置を比べます。差を半径（R）・進行方向（A）・軌道面に垂直（C）に分けます。基準はStarlinkがSpaceXの、ISSがNASAの公開エフェメリスをCelesTrakがSGP4にあてはめたもの（SupGP）で、真値ではありません。比べる前に、CelesTrakの衛星台帳（SATCAT）で落下日がある物体は除外します。公開の「運用中」一覧にも落下済みが混ざることがあるためです（<a href="https://github.com/iausathub/satchecker/issues/300">SatChecker #300</a>）。除外した件数は summary の <code>n_objects_excluded_decayed</code> に出ます。台帳が取れない日は除外せず、従来どおり比べます。</p>
+          <p class="en">For each object, the latest public GP is propagated with SGP4 to the epoch of the latest operator SupGP that had already occurred at fetch time; TEME positions are compared and the difference is split into radial (R), along-track (A) and cross-track (C). The reference is the operator ephemeris (SpaceX for Starlink, NASA for the ISS) fitted to SGP4 by CelesTrak (SupGP); it is not ground truth. Before comparison, objects that already have a decay date in the CelesTrak SATCAT are excluded, because a public “active” list can still contain decayed objects (see <a href="https://github.com/iausathub/satchecker/issues/300">SatChecker #300</a>). The count is <code>n_objects_excluded_decayed</code> in the summary. If SATCAT cannot be fetched, the comparison runs unchanged.</p>
         </div>
         <div>
           <h4 class="ja">第2段階：包絡線ラベル</h4><h4 class="en">Stage 2: envelope label</h4>

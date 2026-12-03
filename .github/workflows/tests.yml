@@ -24,7 +24,9 @@ jobs:
         run: |
           if grep -rnE "celestrak|urlopen|requests\.|fetch\.py" tests/; then echo "tests must not fetch"; exit 1; fi
       - name: Run tests
+        env:
+          OST_SATCAT_FETCH: "off"
         run: python -m pytest -q tests
       - name: Package-style entry points import cleanly
         run: |
-          python -c "import ost.score, ost.approaches, ost.common"
+          python -c "import ost.score, ost.approaches, ost.common, ost.satcat"
