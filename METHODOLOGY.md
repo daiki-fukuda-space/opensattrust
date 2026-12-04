@@ -55,7 +55,9 @@ Three things stand out:
 - The **day-to-day change is robust**. TRUST rises by 6.9–9.3 points under every variant.
 
 ### 3. Stale data vs operator motion
-**Test.** We take the SGP4 *mean* semi-major axis of the operator orbit at its epoch and subtract that of the public GP at the GP's own epoch, which gives `da_km`.
+**Test.** We take the SGP4 *mean* semi-major axis of the operator orbit at its epoch and of the public GP at the GP's own epoch (no drag applied), and define `da_km` as **later epoch minus earlier epoch**. `age_days` is the operator (SupGP) epoch minus the GP epoch. When `age_days` ≥ 0 (the usual case, GP older), `da_km` = operator − GP. When `age_days` < 0 (GP newer), the sign flips: `da_km` = GP − operator, so in both cases a positive value means the orbit went up over time. The motion labels below use |age| as the elapsed time.
+
+**Age bins** (`age_bin`; edges inclusive on the right, by `age_days`): 0–3h (≤ 0.125 d), 3–12h (≤ 0.5 d), 12–24h (≤ 1 d), 1–2d (≤ 2 d), 2–4d (≤ 4 d), 4–10d (≤ 10 d), 10d+ (> 10 d). Rows with `age_days` < 0 get the label `GP newer` (`age_bin_idx` = −1) and are not used for the age-bin envelope.
 
 **First principles.** Drag can only lower an orbit, and no faster than a generous ceiling: 0.5 km/day at 500 km, with a density scale height of 60 km. So:
 - `da > +0.3 km` is labelled **raised**.
@@ -194,7 +196,9 @@ The comparison itself therefore is not new. What OpenSatTrust adds is a small th
 - **2日間の変化は頑健です。** どのしきい値にしても TRUST は 6.9〜9.3 ポイント上がります。
 
 ### 3. 「古いデータ」と「運用者が動かした」を分ける
-**検証の方法。** 運用者軌道のエポックでの SGP4 平均長半径から、公開 GP 自身のエポックでの平均長半径を引いた値を `da_km` とします。
+**検証の方法。** 運用者軌道のエポックでの SGP4 平均長半径と、公開 GP 自身のエポックでの平均長半径（抗力は当てない）を比べ、**後のエポック − 前のエポック** を `da_km` とします。`age_days` は「運用者（SupGP）のエポック − GP のエポック」です。`age_days` ≥ 0（ふつうの場合、GP の方が古い）なら `da_km` = 運用者 − GP、`age_days` < 0（GP の方が新しい）なら符号が逆になり `da_km` = GP − 運用者です。どちらでも、正の値は「時間とともに軌道が上がった」を意味します。下のラベルの経過日数には |age| を使います。
+
+**年齢の区分**（`age_bin`。`age_days` で判定し、右端を含む）：0–3h（≤ 0.125 日）、3–12h（≤ 0.5 日）、12–24h（≤ 1 日）、1–2d（≤ 2 日）、2–4d（≤ 4 日）、4–10d（≤ 10 日）、10d+（10 日超）。`age_days` < 0 の行は `GP newer`（`age_bin_idx` = −1）とし、年齢区分の誤差の幅には使いません。
 
 **第一原理。** 大気抵抗は軌道を下げることしかできず、下げる速さにも上限があります（500 km で 0.5 km/日、密度のスケールハイト 60 km という甘めの上限）。そこで、
 - `da` が +0.3 km より大きければ「上昇」、
