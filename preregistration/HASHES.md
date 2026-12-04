@@ -1,0 +1,18 @@
+# Preregistration hashes (paper 1)
+
+This file publishes only the SHA-256 hashes of the analysis-plan files for paper 1.
+The plan files themselves are not public yet. They will be released, unchanged, with the paper,
+so anyone can check them against the hashes below.
+
+- Plan files were frozen on 2026-12-03 (UTC), before the confirmatory data window opened.
+- Confirmatory data window: 2026-12-04 to 2027-03-03 (UTC days).
+- The time this file was pushed to GitHub, and any third-party archive of this page,
+  is the external evidence that these exact files existed by that time.
+
+| File | SHA-256 | Frozen (UTC, author log) |
+|---|---|---|
+| 62-H1prime-addendum-v1.0.md | `bb5bce70627a75a8f23faed7d93e47b68ef3caca01ceeb7710b79a8275d8b51f` | 2026-12-03 09:53:44 |
+| 62-H1prime-addendum-v1.1.md | `1636ca1b74c972f050b0f18286e6f458e5f25b8606ed8e184c34263483ae14c1` | 2026-12-03 10:10:40 |
+| 62-H1prime-addendum-v1.2.md | `19a34f2dd624d279fab98b59721b06a5e0a1d47c1c7f2e26cf94240287461741` | 2026-12-03 11:32:02 |
+| 68-predictions-v1.0.md | `c02c41d3d9cdb66528f4115937727719ba591cf0e216572daa627e827b1acd34` | 2026-12-03 11:32:02 |
+| 62-H1prime-addendum-v1.3.md | `cc1e2bda9248c79a5f507c15e4884e31f4c2e8c70dc804d9b1c408f7a05687ed` | 2026-12-03 13:33:52 |
