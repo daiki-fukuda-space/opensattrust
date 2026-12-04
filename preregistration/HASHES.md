@@ -4,7 +4,7 @@ This file publishes only the SHA-256 hashes of the analysis-plan files for paper
 The plan files themselves are not public yet. They will be released, unchanged, with the paper,
 so anyone can check them against the hashes below.
 
-- v1.0–v1.3 and the predictions file were frozen on 2026-12-03 (UTC), before the confirmatory data window opened. v1.4 was frozen on 2026-12-04 01:08 UTC, before any confirmatory record was opened.
+- v1.0–v1.3 and the predictions file were frozen on 2026-12-03 (UTC), before the confirmatory data window opened. v1.4 was frozen on 2026-12-04 01:08 UTC and v1.5 at 05:04 UTC, both before any confirmatory record was opened.
 - Confirmatory data window: 2026-12-04 to 2027-03-03 (UTC days).
 - The time this file was pushed to GitHub, and any third-party archive of this page,
   is the external evidence that these exact files existed by that time.
@@ -17,5 +17,7 @@ so anyone can check them against the hashes below.
 | 68-predictions-v1.0.md | `c02c41d3d9cdb66528f4115937727719ba591cf0e216572daa627e827b1acd34` | 2026-12-03 11:32:02 |
 | 62-H1prime-addendum-v1.3.md | `cc1e2bda9248c79a5f507c15e4884e31f4c2e8c70dc804d9b1c408f7a05687ed` | 2026-12-03 13:33:52 |
 | 62-H1prime-addendum-v1.4.md | `70ee2a1552ac3d5843767cb1e2302e30d6ad4c9f26853b06b11305f6b913594f` | 2026-12-04 01:08:26 |
+| 62-H1prime-addendum-v1.5.md | `35c0cfce94fdd6ede37f5b1d542b8ac764de7b6d0d10f6dcaf5111af356d5506` | 2026-12-04 05:04:41 |
 
 v1.4 (added 2026-12-04) fixes only the wording to be used for each possible outcome; it does not change the decision rules.
+v1.5 (added 2026-12-04) fixes the rules for auxiliary and validation analyses only; it does not change the decision rules or v1.4.
