@@ -7,7 +7,7 @@ const b64buf = s => { const b = atob(s), u = new Uint8Array(b.length); for (let 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const N = D.obj.name.length;
 const X = { norad: [], name: [], oid: [], g: new Int8Array(N), dtc: new Uint8Array(N), six: new Uint8Array(N), srcI: new Uint8Array(N), ok: new Uint8Array(N),
-  err: new Float64Array(N), rad: new Float64Array(N), alo: new Float64Array(N), age: new Float64Array(N), tim: new Float64Array(N), gpH: D.obj.gpH };
+  err: new Float64Array(N), age: new Float64Array(N), tim: new Float64Array(N), gpH: D.obj.gpH };
 {
   let nr = 0, prevOid = '';
   const tf = new Float32Array(b64buf(D.tf));
@@ -17,8 +17,8 @@ const X = { norad: [], name: [], oid: [], g: new Int8Array(N), dtc: new Uint8Arr
     const o = D.obj.oid[i]; const oid = o[0] === '~' ? prevOid.slice(0, 8) + o.slice(1) : o; X.oid.push(oid); prevOid = oid;
     const f1 = B64.indexOf(D.flags[2 * i]), f2 = B64.indexOf(D.flags[2 * i + 1]);
     X.g[i] = (f1 % 6) - 1; X.dtc[i] = Math.floor(f1 / 6) % 2; X.six[i] = Math.floor(f1 / 12) % 2; X.srcI[i] = f2 % 4; X.ok[i] = Math.floor(f2 / 4);
-    X.err[i] = tf[5 * i]; X.rad[i] = tf[5 * i + 1]; X.alo[i] = tf[5 * i + 2]; X.age[i] = tf[5 * i + 3];
-    X.tim[i] = tf[5 * i + 4]; // signed seconds: + = public orbit ahead of the operator orbit (early), - = behind (late)
+    X.err[i] = tf[3 * i]; X.age[i] = tf[3 * i + 1];
+    X.tim[i] = tf[3 * i + 2]; // seconds, unsigned (the direction early/late is not published; about-me #33)
   }
 }
 const tRefMs = new Date(D.t_ref).getTime();
@@ -115,7 +115,7 @@ const V = {
   bad_n: fmt(bad), bad_pct: pct(bad, st.n), ge25_n: fmt(ge25), ge25_pct: pct(ge25, st.n),
   p50: fmt(st.p50_km, 1), p90: fmt(st.p90_km, 1), iss: fmt(S.station.p50_km, 2),
   p50_an_ja: anJa(st.p50_km).replace(/くらい$/, ''), p50_an_en: anEn(st.p50_km),
-  max_name: st.max_name, max_km: fmt(st.max_km, 0), max_min: fmt(Math.abs(S.worst20[0].timing_s) / 60, 0), max_dir_ja: (S.worst20[0].timing_signed_s ?? S.worst20[0].along_km) >= 0 ? '早く' : '遅く', max_dir_en: (S.worst20[0].timing_signed_s ?? S.worst20[0].along_km) >= 0 ? 'early' : 'late', max_age: fmt(S.worst20[0].age_days, 2),
+  max_name: st.max_name, max_km: fmt(st.max_km, 0), max_min: fmt(Math.abs(S.worst20[0].timing_s) / 60, 0), max_age: fmt(S.worst20[0].age_days, 2),
   ca_jst: jst(ca.tca_utc, true), ca_a: ca.star_name, ca_b: ca.other_name, ca_b_year: (X.oid[caB] || '').slice(0, 4),
   ca_b_desc_ja: partnerDesc('ja'), ca_b_desc_en: partnerDesc('en'),
   max_an_ja: anJa(st.max_km), max_an_en: anEn(st.max_km),
@@ -216,10 +216,8 @@ function cardHTML(i) {
     <p class="card-an">≈ ${T(anJa(e), anEn(e))}</p>
     <div class="scale" aria-hidden="true"><div class="track"></div>${ticks}<i class="pin" style="left:${scalePos(e)}%"></i></div>
     <dl class="kv-grid">
-      <div><dt>${T('通過時刻のずれ', 'Timing')}</dt><dd>${fmt(Math.abs(X.tim[i]), 1)} s ${X.tim[i] >= 0 ? T('早い', 'early') : T('遅い', 'late')}</dd></div>
+      <div><dt>${T('通過時刻のずれ', 'Timing')}</dt><dd>${fmt(X.tim[i], 1)} s</dd></div>
       <div><dt>${T('公開データの古さ', 'Public GP age')}</dt><dd>${fmt(X.age[i], 2)} ${T('日', 'd')}</dd></div>
-      <div><dt>${T('進行方向', 'Along-track')}</dt><dd>${fmt(X.alo[i], 1)} km</dd></div>
-      <div><dt>${T('高さ方向', 'Radial')}</dt><dd>${fmt(X.rad[i], 1)} km</dd></div>
       ${live}
     </dl>
     <p class="card-say"><b>${c.k}</b> · ${T(c.sayJa, c.sayEn)}${X.dtc[i] ? T('（スマホ直結衛星）', ' (Direct-to-Cell)') : ''}</p>`;
@@ -510,8 +508,8 @@ function renderResearch() {
   $('#tClose').innerHTML = th([['TCA (JST)'], [T('距離', 'Miss') + ' km', 'n'], ['Env km', 'n'], [T('ラベル', 'Label')], ['Starlink'], [T('判定', 'Class')], [T('相手', 'Other')], [T('種類', 'Type')], ['km/s', 'n']]) +
     '<tbody>' + A.closest25.map((p, k) => `<tr data-k="${k}"><td class="m">${jst(p.tca_utc, true)}</td><td class="n m">${fmt(p.miss_km, 3)}</td><td class="n m">${fmt(p.env_sum_km, 1)}</td><td class="m">${p.label}</td><td class="m">${p.star_name}</td><td>${gtag(p.star_grade)}</td><td class="m">${p.other_name}</td><td>${p.other_category}</td><td class="n m">${fmt(p.rel_speed_kms, 2)}</td></tr>`).join('') + '</tbody>';
   $$('#tClose tbody tr').forEach(tr => tr.addEventListener('click', () => jumpPair(A.closest25[+tr.dataset.k])));
-  $('#tWorst').innerHTML = th([[T('名前', 'Name')], ['NORAD', 'n'], [T('判定', 'Class')], [T('誤差', 'Error') + ' km', 'n'], [T('進行方向', 'Along') + ' km', 'n'], [T('古さ', 'Age') + ' d', 'n'], [T('時刻（＋早／−遅）', 'Timing (+early/−late)') + ' s', 'n'], [T('比喩', 'Analogy')]]) +
-    '<tbody>' + S.worst20.map(w => `<tr data-n="${w.norad}"><td class="m">${w.name}</td><td class="n m">${w.norad}</td><td>${gtag(w.grade)}</td><td class="n m">${fmt(w.err_km, 1)}</td><td class="n m">${fmt(w.along_km, 1)}</td><td class="n m">${fmt(w.age_days, 2)}</td><td class="n m">${(w.timing_signed_s ?? w.along_km) >= 0 ? '+' : '−'}${fmt(Math.abs(w.timing_s), 0)}</td><td>${T(anJa(w.err_km), anEn(w.err_km))}</td></tr>`).join('') + '</tbody>';
+  $('#tWorst').innerHTML = th([[T('名前', 'Name')], ['NORAD', 'n'], [T('判定', 'Class')], [T('誤差', 'Error') + ' km', 'n'], [T('古さ', 'Age') + ' d', 'n'], [T('時刻のずれ', 'Timing') + ' s', 'n'], [T('比喩', 'Analogy')]]) +
+    '<tbody>' + S.worst20.map(w => `<tr data-n="${w.norad}"><td class="m">${w.name}</td><td class="n m">${w.norad}</td><td>${gtag(w.grade)}</td><td class="n m">${fmt(w.err_km, 1)}</td><td class="n m">${fmt(w.age_days, 2)}</td><td class="n m">${fmt(Math.abs(w.timing_s), 0)}</td><td>${T(anJa(w.err_km), anEn(w.err_km))}</td></tr>`).join('') + '</tbody>';
   $$('#tWorst tbody tr').forEach(tr => tr.addEventListener('click', () => focusSat(idxOf[+tr.dataset.n], 3.4)));
   const kb = b => b > 1e6 ? fmt(b / 1e6, 1) + ' MB' : fmt(b / 1e3, 0) + ' KB';
   const files = [['data/trust_latest.csv', T('全11,182機の判定（1行1機）', 'Per-object grades, one row per object'), D.files['trust_latest.csv']],

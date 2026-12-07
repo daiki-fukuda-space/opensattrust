@@ -99,6 +99,9 @@ jobs:
           cp ../LICENSE ../DATA_NOTICE.md ../DISCLAIMER.md ../_site/
           rm -f ../_site/assets/*.map
 
+      - name: Public output guard (no signed values; about-me #33)
+        run: python ost/public_guard.py check history _site
+
       - name: Commit daily history (small JSON summaries only)
         run: |
           git config user.name "github-actions[bot]"

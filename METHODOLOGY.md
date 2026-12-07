@@ -24,6 +24,8 @@ We also record `along_arc_km`, the in-plane phase angle multiplied by the radius
 
 `timing_signed_s = along_arc_km / |v|` keeps the sign (CSV column added in v0.1.1; `timing_s` is unchanged and equals its absolute value). **Sign convention:** the along-track axis points in the direction of motion of the operator (reference) orbit, and the arc is measured from the reference position to the public-GP position. **Positive** means the public orbit puts the satellite *ahead* of the operator orbit, so it predicts the satellite will arrive **early**. **Negative** means it is *behind*, so it predicts arrival **late**. The sign is the sign of `along_arc_km`, which equals the sign of `along_km`.
 
+**Public-output policy (from 2026-12-07, about-me #33).** The public site data, the published CSVs and the daily history summaries no longer contain the signed along-track values: `timing_signed_s`, `along_km`, `along_arc_km`, and the columns whose sign stands in for them (`radial_km`, `cross_km`, `da_km`, `motion`). Only unsigned `timing_s` and `err_km` are published. The signed values are still computed and kept in a private record. They are withheld until the pre-registered primary analysis is finished and the owner has recorded approval; release is never automatic by date. `ost/public_guard.py` is an allow-list that stops the build if any other column or key reaches a public file. Files published before this date are not rewritten (git history is kept as is); see `preregistration/DEVIATIONS.md` in the plan record.
+
 ### 2. Classes and why each threshold is where it is
 | Class | Rule | Rationale |
 |---|---|---|
@@ -178,6 +180,8 @@ The comparison itself therefore is not new. What OpenSatTrust adds is a small th
 `timing_s` は |弧の長さ| ÷ 軌道速度で、公開軌道が何秒早いか遅いかを表します。STARLINK-38337 では 1,907 秒です。以前は「3次元距離 ÷ 7.6 km/s」で計算していました。
 
 `timing_signed_s = along_arc_km ÷ |v|` は符号を残した列です（v0.1.1 で追加。`timing_s` は変えず、その絶対値と同じです）。**符号の決め方：** 進行方向は運用者（基準）軌道の進む向きで、基準位置から公開GP位置までの弧を測ります。**正**は、公開軌道が衛星を運用者軌道より進行方向の**前**に置く＝衛星が**早く**来ると予測する、という意味です。**負**は**後ろ**＝**遅く**来ると予測する、という意味です。符号は `along_arc_km`（`along_km` と同じ符号）のものです。
+
+**公開する出力の方針（2026-12-07〜、about-me #33）。** 公開サイトのデータ、公開 CSV、日次の history 要約には、符号つきの進行方向の値（`timing_signed_s`、`along_km`、`along_arc_km`、および符号が代わりになる列 `radial_km`・`cross_km`・`da_km`・`motion`）を載せません。公開するのは符号なしの `timing_s` と `err_km` だけです。符号つきの値の計算と非公開の記録は続けます。事前登録の主解析が終わり、所有者が承認を記録するまで公開せず、日付で自動解禁はしません。`ost/public_guard.py` は許可リスト方式で、これ以外の列やキーが公開ファイルに入るとビルドを止めます。この日より前に公開したファイルは書き換えません（git の履歴はそのまま）。
 
 ### 2. 判定としきい値の根拠
 | 判定 | 条件 | 根拠 |

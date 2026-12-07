@@ -17,6 +17,9 @@ import numpy as np
 from sgp4.api import Satrec, SatrecArray, jday
 from sgp4 import omm
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from ost import public_guard  # about-me #33: allow-list for everything that becomes public
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 D = os.environ.get("OST_DATA_DIR", os.path.join(ROOT, "data"))
@@ -103,7 +106,7 @@ SRC = ["starlink", "stations", "visual", "cosmos-2251-debris"]
 obj = {k: [] for k in ["norad", "name", "oid", "gpH"]}
 flags = []
 prev_launch = None
-TF = np.full((N, 5), np.nan, dtype=np.float32)  # err, radial, along, age, timing_signed_s (+ = public orbit ahead = early)
+TF = np.full((N, public_guard.TF_COLS), np.nan, dtype=np.float32)  # err_km, age_days, timing_s (all unsigned; about-me #33)
 for k, n in enumerate(nor):
     row, src = gp[n]
     t = trust.get(n)
@@ -120,10 +123,9 @@ for k, n in enumerate(nor):
     dtc = 1 if (t and t["dtc"] == "True") else 0
     six = 1 if n >= 100000 else 0
     if t:
-        # timing_signed_s is a newer column; older CSVs get it from the same definition (sign of the along arc x timing_s)
-        ts = t.get("timing_signed_s")
-        ts = float(ts) if ts not in (None, "") else math.copysign(float(t["timing_s"]), float(t["along_arc_km"]))
-        TF[k] = [float(t["err_km"]), float(t["radial_km"]), float(t["along_km"]), float(t["age_days"]), ts]
+        # Only unsigned values leave this script (about-me #33): the sign of the timing / along-track
+        # components is withheld from every public file until the owner approves releasing it.
+        TF[k] = [float(t["err_km"]), float(t["age_days"]), abs(float(t["timing_s"]))]
     srcI = SRC.index(src) if src in SRC else 0
     # two base64-alphabet chars per object: (g+1) + 6*dtc + 12*six (<24), then src + 4*orbit_ok (<8)
     flags.append(B64[(g + 1) + 6 * dtc + 12 * six] + B64[srcI + 4 * int(ok[k])])
@@ -159,14 +161,6 @@ assert check["appr_within"] == appr["labels_lt_25km"]["WITHIN_ENVELOPE"]
 assert check["appr_outside"] == appr["labels_lt_25km"]["OUTSIDE_ENVELOPE"]
 assert check["closest_km"] == appr["closest"]["miss_km"]
 print(json.dumps(check))
-
-
-def strip_paths(o):
-    if isinstance(o, dict):
-        return {k: strip_paths(v) for k, v in o.items() if k not in ("path", "roots")}
-    if isinstance(o, list):
-        return [strip_paths(v) for v in o]
-    return o
 
 
 def pack_ap(M):
@@ -241,12 +235,29 @@ def history_rows():
     return out
 
 
-S_pub, A_pub = strip_paths(summary), strip_paths(appr)
-files = {fn: os.path.getsize(os.path.join(D, fn)) for fn in ("trust_latest.csv", "approaches_latest.csv")}
+S_pub, A_pub = public_guard.public_summary(summary), public_guard.public_summary(appr)
+
+
+def public_csv_bytes(fn):
+    """The CSV as it will be published: allow-listed columns only (about-me #33)."""
+    with open(os.path.join(D, fn), newline="", encoding="utf-8") as f:
+        rd = csv.DictReader(f)
+        cols, out_rows = public_guard.project_csv_rows(rd.fieldnames, list(rd), fn)
+    import io
+    buf = io.StringIO(newline="")
+    w = csv.DictWriter(buf, fieldnames=cols)
+    w.writeheader(); w.writerows(out_rows)
+    public_guard.check_csv_header(cols, fn)
+    return buf.getvalue().encode("utf-8")
+
+
+PUB_CSV = {fn: public_csv_bytes(fn) for fn in ("trust_latest.csv", "approaches_latest.csv")}
+files = {fn: len(b) for fn, b in PUB_CSV.items()}
 b64 = lambda a: base64.b64encode(np.ascontiguousarray(a).astype("<f4").tobytes()).decode()
 core = {"t_ref": appr["window_start_utc"], "files": files, "summary": S_pub, "approaches": A_pub, "check": check,
         "fit_stats": fit_stats, "obj": obj, "flags": "".join(flags), "tf": b64(TF), "ap25": pack_ap(APM), "ap25_n": len(lt25), "src": SRC, "cat": CAT, "history": history_rows(),
         "built_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+public_guard.check_core(core)  # stops the build BEFORE any public file is written
 os.makedirs(os.path.join(OUT, "assets"), exist_ok=True)
 with open(os.path.join(OUT, "assets", "data-core.js"), "w", encoding="utf-8") as f:
     f.write("window.OST_DATA=" + json.dumps(core, ensure_ascii=False, separators=(",", ":")) + ";\n")
@@ -257,10 +268,12 @@ if os.path.exists(old):
     os.remove(old)
 
 os.makedirs(os.path.join(OUT, "data"), exist_ok=True)
-for fn in ("trust_latest.csv", "approaches_latest.csv"):
-    shutil.copy(os.path.join(D, fn), os.path.join(OUT, "data", fn))
+for fn, b in PUB_CSV.items():
+    with open(os.path.join(OUT, "data", fn), "wb") as f:
+        f.write(b)
 json.dump(S_pub, open(os.path.join(OUT, "data", "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 json.dump(A_pub, open(os.path.join(OUT, "data", "approaches_summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+public_guard.check_paths([os.path.join(OUT, "data"), os.path.join(OUT, "assets", "data-core.js"), os.path.join(OUT, "assets", "orbits.js")])
 for fn in ("data-core.js", "orbits.js"):
     print(fn, os.path.getsize(os.path.join(OUT, "assets", fn)))
 print("objects", N, "graded", len(trust), "ap25", len(lt25))
