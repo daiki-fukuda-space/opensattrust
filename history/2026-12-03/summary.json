@@ -13,7 +13,6 @@
   "relative_floor_km": 10.0
  },
  "timing_s_definition": "|along-track arc (in-plane phase angle x radius)| / |operator velocity| = seconds early/late; the 3-D error is NOT used",
- "timing_signed_s_definition": "along-track arc / |operator velocity|; positive = the public orbit puts the satellite ahead of the operator orbit along its motion (predicts it EARLY), negative = behind (LATE); |timing_signed_s| = timing_s",
  "reference_premise": "Reference = operator-based SupGP (the operator's own SGP4-fitted model), not ground truth. err_km measures public-vs-operator disagreement.",
  "snapshots": {
   "gp_snapshots": [
@@ -197,11 +196,9 @@
    "grade": "UNUSABLE",
    "err_km": 13548.2967,
    "age_days": 5.2621,
-   "along_km": 1442.8406,
    "dtc": false,
    "six_digit": true,
-   "timing_s": 2620.1,
-   "timing_signed_s": 2620.1
+   "timing_s": 2620.1
   },
   {
    "norad": 101018,
@@ -209,11 +206,9 @@
    "grade": "UNUSABLE",
    "err_km": 13175.8041,
    "age_days": 4.5813,
-   "along_km": 2997.9101,
    "dtc": false,
    "six_digit": true,
-   "timing_s": 2374.9,
-   "timing_signed_s": 2374.9
+   "timing_s": 2374.9
   },
   {
    "norad": 48554,
@@ -221,11 +216,9 @@
    "grade": "UNUSABLE",
    "err_km": 12577.3768,
    "age_days": 13.3303,
-   "along_km": 4082.6636,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 2142.6,
-   "timing_signed_s": 2142.6
+   "timing_s": 2142.6
   },
   {
    "norad": 59500,
@@ -233,11 +226,9 @@
    "grade": "UNUSABLE",
    "err_km": 5393.5404,
    "age_days": 2.8236,
-   "along_km": -4960.0426,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 723.8,
-   "timing_signed_s": -723.8
+   "timing_s": 723.8
   },
   {
    "norad": 59638,
@@ -245,11 +236,9 @@
    "grade": "UNUSABLE",
    "err_km": 3487.5679,
    "age_days": 2.3315,
-   "along_km": -3377.6133,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 461.5,
-   "timing_signed_s": -461.5
+   "timing_s": 461.5
   },
   {
    "norad": 57909,
@@ -257,11 +246,9 @@
    "grade": "UNUSABLE",
    "err_km": 3026.1361,
    "age_days": 3.3783,
-   "along_km": -2954.1641,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 399.8,
-   "timing_signed_s": -399.8
+   "timing_s": 399.8
   },
   {
    "norad": 100765,
@@ -269,11 +256,9 @@
    "grade": "UNUSABLE",
    "err_km": 2095.0074,
    "age_days": 1.4508,
-   "along_km": 2067.3299,
    "dtc": false,
    "six_digit": true,
-   "timing_s": 275.2,
-   "timing_signed_s": 275.2
+   "timing_s": 275.2
   },
   {
    "norad": 58037,
@@ -281,11 +266,9 @@
    "grade": "UNUSABLE",
    "err_km": 1868.7012,
    "age_days": 0.5777,
-   "along_km": -1854.9147,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 245.2,
-   "timing_signed_s": -245.2
+   "timing_s": 245.2
   },
   {
    "norad": 62075,
@@ -293,11 +276,9 @@
    "grade": "UNUSABLE",
    "err_km": 1830.2246,
    "age_days": 0.6123,
-   "along_km": -1814.4052,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 240.2,
-   "timing_signed_s": -240.2
+   "timing_s": 240.2
   },
   {
    "norad": 56454,
@@ -305,11 +286,9 @@
    "grade": "UNUSABLE",
    "err_km": 1803.1997,
    "age_days": 1.9804,
-   "along_km": -1789.193,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 237.5,
-   "timing_signed_s": -237.5
+   "timing_s": 237.5
   },
   {
    "norad": 69970,
@@ -317,11 +296,9 @@
    "grade": "UNUSABLE",
    "err_km": 1729.2923,
    "age_days": 0.618,
-   "along_km": -1716.3246,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 226.9,
-   "timing_signed_s": -226.9
+   "timing_s": 226.9
   },
   {
    "norad": 65360,
@@ -329,11 +306,9 @@
    "grade": "UNUSABLE",
    "err_km": 1573.694,
    "age_days": 0.5764,
-   "along_km": -1566.9204,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 206.2,
-   "timing_signed_s": -206.2
+   "timing_s": 206.2
   },
   {
    "norad": 101361,
@@ -341,11 +316,9 @@
    "grade": "UNUSABLE",
    "err_km": 1520.2041,
    "age_days": 2.3854,
-   "along_km": 1508.9752,
    "dtc": false,
    "six_digit": true,
-   "timing_s": 197.7,
-   "timing_signed_s": 197.7
+   "timing_s": 197.7
   },
   {
    "norad": 49754,
@@ -353,11 +326,9 @@
    "grade": "UNUSABLE",
    "err_km": 1473.271,
    "age_days": 2.5809,
-   "along_km": -1465.4478,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 193.0,
-   "timing_signed_s": -193.0
+   "timing_s": 193.0
   },
   {
    "norad": 64733,
@@ -365,11 +336,9 @@
    "grade": "UNUSABLE",
    "err_km": 1416.3012,
    "age_days": 0.5988,
-   "along_km": -1409.0072,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 185.7,
-   "timing_signed_s": -185.7
+   "timing_s": 185.7
   },
   {
    "norad": 65342,
@@ -377,11 +346,9 @@
    "grade": "UNUSABLE",
    "err_km": 1115.6998,
    "age_days": 1.7147,
-   "along_km": -1112.2332,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 146.2,
-   "timing_signed_s": -146.2
+   "timing_s": 146.2
   },
   {
    "norad": 100758,
@@ -389,11 +356,9 @@
    "grade": "UNUSABLE",
    "err_km": 1034.0069,
    "age_days": 1.0344,
-   "along_km": 1029.8824,
    "dtc": false,
    "six_digit": true,
-   "timing_s": 135.3,
-   "timing_signed_s": 135.3
+   "timing_s": 135.3
   },
   {
    "norad": 60292,
@@ -401,11 +366,9 @@
    "grade": "UNUSABLE",
    "err_km": 934.2349,
    "age_days": 2.76,
-   "along_km": -932.1506,
    "dtc": false,
    "six_digit": false,
-   "timing_s": 122.4,
-   "timing_signed_s": -122.4
+   "timing_s": 122.4
   },
   {
    "norad": 101024,
@@ -413,11 +376,9 @@
    "grade": "UNUSABLE",
    "err_km": 930.836,
    "age_days": 1.0235,
-   "along_km": 927.5938,
    "dtc": false,
    "six_digit": true,
-   "timing_s": 121.4,
-   "timing_signed_s": 121.4
+   "timing_s": 121.4
   },
   {
    "norad": 100753,
@@ -425,11 +386,9 @@
    "grade": "UNUSABLE",
    "err_km": 691.6877,
    "age_days": 0.8194,
-   "along_km": 690.1253,
    "dtc": false,
    "six_digit": true,
-   "timing_s": 90.7,
-   "timing_signed_s": 90.7
+   "timing_s": 90.7
   }
  ],
  "credit": "Orbital data: CelesTrak GP and Supplemental GP (celestrak.org). Starlink operator ephemerides originate from SpaceX's public repository and are fitted to SGP4 by CelesTrak. This project is independent and unaffiliated with SpaceX, NASA, CelesTrak, or any employer.",

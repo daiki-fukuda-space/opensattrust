@@ -196,7 +196,6 @@
    "grade": "UNUSABLE",
    "err_km": 11452.1123,
    "age_days": 4.2412,
-   "along_km": 6183.1728,
    "dtc": false,
    "six_digit": true,
    "timing_s": 1784.8
@@ -207,7 +206,6 @@
    "grade": "UNUSABLE",
    "err_km": 9998.6143,
    "age_days": 3.6188,
-   "along_km": 6715.6265,
    "dtc": false,
    "six_digit": true,
    "timing_s": 1472.1
@@ -218,7 +216,6 @@
    "grade": "UNUSABLE",
    "err_km": 5422.469,
    "age_days": 12.2713,
-   "along_km": 4930.8367,
    "dtc": false,
    "six_digit": false,
    "timing_s": 726.5
@@ -229,7 +226,6 @@
    "grade": "UNUSABLE",
    "err_km": 2763.3144,
    "age_days": 1.8472,
-   "along_km": -2708.9498,
    "dtc": false,
    "six_digit": false,
    "timing_s": 363.2
@@ -240,7 +236,6 @@
    "grade": "UNUSABLE",
    "err_km": 1860.8548,
    "age_days": 2.931,
-   "along_km": 1840.9208,
    "dtc": false,
    "six_digit": true,
    "timing_s": 244.3
@@ -251,7 +246,6 @@
    "grade": "UNUSABLE",
    "err_km": 1705.137,
    "age_days": 2.3644,
-   "along_km": -1692.852,
    "dtc": false,
    "six_digit": false,
    "timing_s": 223.9
@@ -262,7 +256,6 @@
    "grade": "UNUSABLE",
    "err_km": 1385.1826,
    "age_days": 1.4478,
-   "along_km": -1379.3679,
    "dtc": false,
    "six_digit": false,
    "timing_s": 181.5
@@ -273,7 +266,6 @@
    "grade": "UNUSABLE",
    "err_km": 1155.8248,
    "age_days": 1.2863,
-   "along_km": -1152.59,
    "dtc": false,
    "six_digit": false,
    "timing_s": 151.6
@@ -284,7 +276,6 @@
    "grade": "UNUSABLE",
    "err_km": 1128.0787,
    "age_days": 1.6152,
-   "along_km": -1124.802,
    "dtc": false,
    "six_digit": false,
    "timing_s": 148.4
@@ -295,7 +286,6 @@
    "grade": "UNUSABLE",
    "err_km": 1106.2469,
    "age_days": 0.9092,
-   "along_km": 1101.548,
    "dtc": false,
    "six_digit": true,
    "timing_s": 144.8
@@ -306,7 +296,6 @@
    "grade": "UNUSABLE",
    "err_km": 857.5787,
    "age_days": 1.0642,
-   "along_km": 854.9414,
    "dtc": false,
    "six_digit": true,
    "timing_s": 112.2
@@ -317,7 +306,6 @@
    "grade": "UNUSABLE",
    "err_km": 801.8756,
    "age_days": 0.6121,
-   "along_km": 800.2851,
    "dtc": true,
    "six_digit": false,
    "timing_s": 104.3
@@ -328,7 +316,6 @@
    "grade": "UNUSABLE",
    "err_km": 767.3702,
    "age_days": 1.1035,
-   "along_km": 765.233,
    "dtc": false,
    "six_digit": true,
    "timing_s": 100.4
@@ -339,7 +326,6 @@
    "grade": "UNUSABLE",
    "err_km": 736.5537,
    "age_days": 2.3681,
-   "along_km": -735.8523,
    "dtc": false,
    "six_digit": false,
    "timing_s": 97.0
@@ -350,7 +336,6 @@
    "grade": "UNUSABLE",
    "err_km": 669.4677,
    "age_days": 1.3471,
-   "along_km": -668.6509,
    "dtc": true,
    "six_digit": false,
    "timing_s": 87.0
@@ -361,7 +346,6 @@
    "grade": "UNUSABLE",
    "err_km": 591.2142,
    "age_days": 1.5247,
-   "along_km": -590.8009,
    "dtc": false,
    "six_digit": false,
    "timing_s": 77.3
@@ -372,7 +356,6 @@
    "grade": "UNUSABLE",
    "err_km": 579.6645,
    "age_days": 1.7788,
-   "along_km": -579.2314,
    "dtc": false,
    "six_digit": false,
    "timing_s": 75.9
@@ -383,7 +366,6 @@
    "grade": "UNUSABLE",
    "err_km": 573.5263,
    "age_days": 0.7938,
-   "along_km": 572.5673,
    "dtc": false,
    "six_digit": true,
    "timing_s": 75.0
@@ -394,7 +376,6 @@
    "grade": "UNUSABLE",
    "err_km": 513.991,
    "age_days": 0.8146,
-   "along_km": 513.1366,
    "dtc": false,
    "six_digit": true,
    "timing_s": 67.2
@@ -405,7 +386,6 @@
    "grade": "UNUSABLE",
    "err_km": 472.5651,
    "age_days": 3.8161,
-   "along_km": 472.268,
    "dtc": false,
    "six_digit": false,
    "timing_s": 61.9
