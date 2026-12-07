@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OpenSatTrust — 空の地図は、どこまで本当？</title>
-<meta name="description" content="公開されている衛星の軌道は、どこまで信じられる？ Starlink 11,181機とISSについて、公開データと運用者の軌道を毎日突き合わせる独立プロジェクトの試作。">
+<meta name="description" content="公開されている衛星の軌道は、運用者の軌道とどこまで一致している？ Starlink 11,181機とISSについて、公開データと運用者の軌道を毎日突き合わせる独立プロジェクトの試作。">
 <meta name="theme-color" content="#05070c">
 <meta name="robots" content="noindex"><!-- OST:ROBOTS (publish build switches this to index,follow) -->
 <link rel="canonical" href="__SITE_URL__">
@@ -87,7 +87,7 @@
       <a class="btn btn-primary" href="#briefing"><span class="ja">今日の判定を見る</span><span class="en">See today’s verdict</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg></a>
       <button class="btn btn-ghost" type="button" data-set-mode="research"><span class="ja">研究者モード</span><span class="en">Research mode</span></button>
     </div>
-    <p class="hint mono" id="hint"><span class="hint-dot" aria-hidden="true"></span><span class="ja"><span class="only-fine">光の点にカーソルを合わせると、その衛星の「信頼カード」が出ます</span><span class="only-coarse">光の点をタップすると、その衛星の「信頼カード」が出ます</span></span><span class="en"><span class="only-fine">Hover any dot to read its trust card</span><span class="only-coarse">Tap any dot to read its trust card</span></span></p>
+    <p class="hint mono" id="hint"><span class="hint-dot" aria-hidden="true"></span><span class="ja"><span class="only-fine">光の点にカーソルを合わせると、その衛星の「一致カード」が出ます</span><span class="only-coarse">光の点をタップすると、その衛星の「一致カード」が出ます</span></span><span class="en"><span class="only-fine">Hover any dot to read its agreement card</span><span class="only-coarse">Tap any dot to read its agreement card</span></span></p>
   </div>
 
   <!-- HUD: clock & warp -->
@@ -106,7 +106,7 @@
 
   <!-- HUD: legend / filters -->
   <div class="hud hud-legend" aria-label="Trust classes">
-    <div class="hud-title mono"><span class="ja">信頼ランク（地図上の全物体・ISS含む）· クリックで絞り込み</span><span class="en">Trust class (all objects on the map, incl. ISS) · click to filter</span></div>
+    <div class="hud-title mono"><span class="ja">一致ランク（地図上の全物体・ISS含む）· クリックで絞り込み</span><span class="en">Agreement class (all objects on the map, incl. ISS) · click to filter</span></div>
     <ul id="legend"></ul>
     <form class="finder" id="finder" role="search" autocomplete="off">
       <label for="findInput" class="sr"><span class="ja">衛星を探す</span><span class="en">Find a satellite</span></label>
@@ -189,7 +189,7 @@
   </div>
 
   <div class="ranks" id="ranks">
-    <h3 class="mini-title mono"><span class="ja">信頼ランクの決まり方</span><span class="en">How the trust classes work</span></h3>
+    <h3 class="mini-title mono"><span class="ja">一致ランクの決まり方</span><span class="en">How the agreement classes work</span></h3>
     <ol class="rank-list" id="rankList"></ol>
     <p class="fine ja">比べる相手（基準）は実際に測った位置ではなく、運用者（StarlinkはSpaceX、ISSはNASA）が公開し、CelesTrakがSGP4用に直した軌道です。つまりここで測っているのは「真実とのずれ」ではなく「公開データと運用者データの食い違い」です。大きな食い違いの多くは、公開データが古いまま（ずれ方は軌道の向きに沿った遅れ・進み）で、軌道変更らしい動きを伴うのは一部です。ただし原因は断定しません。</p>
     <p class="fine en">The reference is not a measured position. It is the operator-published orbit (SpaceX for Starlink, NASA for the ISS), fitted to SGP4 by CelesTrak. So what we measure is not “error against truth” but <b>disagreement between the public and the operator orbit</b>. Most large disagreements come with ageing public data (an along-track lead or lag); only a minority look maneuver-like. We do not assert causes.</p>
@@ -313,7 +313,7 @@
   <div class="why-grid">
     <article class="why"><span class="why-n mono">01</span><h3><span class="ja">研究者と天文学者へ</span><span class="en">For researchers and astronomers</span></h3><p class="ja">公開データをそのまま使う観測や研究は多い。どの衛星がどれだけずれやすいか、毎日わかれば精度が上がる。</p><p class="en">Many observations rely on public orbits as-is. Knowing which ones drift, and by how much, every day, sharpens the work.</p></article>
     <article class="why"><span class="why-n mono">02</span><h3><span class="ja">小さな衛星チームへ</span><span class="en">For small satellite teams</span></h3><p class="ja">高価な追跡サービスがなくても、「この接近は公開データでは判断できない。運用者に確認しよう」と分かる。</p><p class="en">Without paid tracking, a team can still see: “public data can’t decide this one, so ask the operator.”</p></article>
-    <article class="why"><span class="why-n mono">03</span><h3><span class="ja">空を見上げるすべての人へ</span><span class="en">For everyone who looks up</span></h3><p class="ja">衛星が急に増えるいま、「公開の地図はどこまで信じられるか」を数字で見せる。議論の土台になる。</p><p class="en">As satellites multiply, this puts a number on how far the public map can be trusted: a shared footing for the debate.</p></article>
+    <article class="why"><span class="why-n mono">03</span><h3><span class="ja">空を見上げるすべての人へ</span><span class="en">For everyone who looks up</span></h3><p class="ja">衛星が急に増えるいま、「公開の地図は運用者の軌道とどこまで一致するか」を数字で見せる。議論の土台になる。</p><p class="en">As satellites multiply, this puts a number on how closely the public map matches the operators' orbits: a shared footing for the debate.</p></article>
   </div>
   <div class="honest">
     <h3 class="mono"><span class="ja">正直に言うと</span><span class="en">To be honest</span></h3>
@@ -411,7 +411,7 @@
       </div>
       <div class="method-cols">
         <div>
-          <h4 class="ja">第1段階：信頼ランク</h4><h4 class="en">Stage 1: trust classes</h4>
+          <h4 class="ja">第1段階：一致ランク</h4><h4 class="en">Stage 1: agreement classes</h4>
           <p class="ja">各機について最新の公開GPを、取得時点ですでに過ぎていた最新の運用者SupGPのエポックまでSGP4で伝搬し、TEME座標の位置を比べます。差を半径（R）・進行方向（A）・軌道面に垂直（C）に分けます。基準はStarlinkがSpaceXの、ISSがNASAの公開エフェメリスをCelesTrakがSGP4にあてはめたもの（SupGP）で、真値ではありません。比べる前に、CelesTrakの衛星台帳（SATCAT）で落下日がある物体は除外します。公開の「運用中」一覧にも落下済みが混ざることがあるためです（<a href="https://github.com/iausathub/satchecker/issues/300">SatChecker #300</a>）。除外した件数は summary の <code>n_objects_excluded_decayed</code> に出ます。台帳が取れない日は除外せず、従来どおり比べます。</p>
           <p class="en">For each object, the latest public GP is propagated with SGP4 to the epoch of the latest operator SupGP that had already occurred at fetch time; TEME positions are compared and the difference is split into radial (R), along-track (A) and cross-track (C). The reference is the operator ephemeris (SpaceX for Starlink, NASA for the ISS) fitted to SGP4 by CelesTrak (SupGP); it is not ground truth. Before comparison, objects that already have a decay date in the CelesTrak SATCAT are excluded, because a public “active” list can still contain decayed objects (see <a href="https://github.com/iausathub/satchecker/issues/300">SatChecker #300</a>). The count is <code>n_objects_excluded_decayed</code> in the summary. If SATCAT cannot be fetched, the comparison runs unchanged.</p>
         </div>
