@@ -10,6 +10,8 @@ so anyone can check them against the hashes below.
 - v1.5 was frozen at 05:04 UTC. By then the 2026-12-04 record existed and the daily public site was already showing derived values for that day.
   The v1.5 rules were not chosen with reference to that record. Because the site is public, we cannot rule out that others saw it.
   v1.5 covers auxiliary and validation analyses only. Deviations are listed with the paper.
+- v1.7 was frozen at 2026-12-07 16:34 UTC, during the confirmatory window, after one external review. It transcribes the already-frozen analysis code (62-v12.py, unchanged) and includes the v1.6 wording change to one sentence of the v1.4 support text; there is no separate v1.6 file. Decision rules and the analysis script are unchanged. The text was not chosen with reference to confirmatory values or decisions (only counts and missingness were checked, as allowed).
+  Signed per-satellite values were publicly visible until the 2026-12-08 site update (listed with the deviations), so we cannot rule out that others saw them.
 - Confirmatory data window: 2026-12-04 to 2027-03-03 (UTC days).
 - The time this file was pushed to GitHub, and any third-party archive of this page,
   is the external evidence that these exact files existed by that time.
@@ -23,6 +25,8 @@ so anyone can check them against the hashes below.
 | 62-H1prime-addendum-v1.3.md | `cc1e2bda9248c79a5f507c15e4884e31f4c2e8c70dc804d9b1c408f7a05687ed` | 2026-12-03 13:33:52 |
 | 62-H1prime-addendum-v1.4.md | `70ee2a1552ac3d5843767cb1e2302e30d6ad4c9f26853b06b11305f6b913594f` | 2026-12-04 01:08:26 |
 | 62-H1prime-addendum-v1.5.md | `35c0cfce94fdd6ede37f5b1d542b8ac764de7b6d0d10f6dcaf5111af356d5506` | 2026-12-04 05:04:41 |
+| 62-H1prime-addendum-v1.7.md | `5db29b06739fa2ab8da1a98292dfb8c942e7cc4113534e1dbdcff6d8b43344dc` | 2026-12-07 16:34:40 |
 
 v1.4 (added 2026-12-04) fixes only the wording to be used for each possible outcome; it does not change the decision rules.
 v1.5 (added 2026-12-04) fixes the rules for auxiliary and validation analyses only; it does not change the decision rules or v1.4.
+v1.7 (added 2026-12-07) transcribes the frozen analysis code and includes the v1.6 wording change (one sentence of v1.4 §1); it does not change the decision rules or v1.0–v1.5.
