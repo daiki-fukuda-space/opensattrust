@@ -155,7 +155,7 @@ function renderHistory() {
 const url = new URL(location.href);
 function setLang(l, push = true) {
   root.lang = l; $$('[data-set-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setLang === l));
-  document.title = l === 'en' ? 'OpenSatTrust — How true is the public map of the sky?' : 'OpenSatTrust — 空の地図は、どこまで本当？';
+  document.title = l === 'en' ? 'OpenSatTrust — How closely do public orbits agree with operator orbits?' : 'OpenSatTrust — 公開の軌道は、運用者の軌道とどこまで一致する？';
   if (push) { url.searchParams.set('lang', l); history.replaceState(null, '', url); }
   renderDynamic();
 }

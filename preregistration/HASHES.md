@@ -4,7 +4,12 @@ This file publishes only the SHA-256 hashes of the analysis-plan files for paper
 The plan files themselves are not public yet. They will be released, unchanged, with the paper,
 so anyone can check them against the hashes below.
 
-- v1.0–v1.3 and the predictions file were frozen on 2026-12-03 (UTC), before the confirmatory data window opened. v1.4 was frozen on 2026-12-04 01:08 UTC and v1.5 at 05:04 UTC, both before any confirmatory record was opened.
+- v1.0–v1.3 and the predictions file were frozen on 2026-12-03 (UTC), before the confirmatory data window opened.
+  The hypothesis was formed after exploratory looks at earlier pilot days (2026-11-30 to 2026-12-03), which are outside the confirmatory window and are not used in the confirmatory analysis.
+- v1.4 was frozen on 2026-12-04 01:08 UTC, before the first confirmatory day (2026-12-04) was recorded (01:27 UTC).
+- v1.5 was frozen at 05:04 UTC. By then the 2026-12-04 record existed and the daily public site was already showing derived values for that day.
+  The v1.5 rules were not chosen with reference to that record. Because the site is public, we cannot rule out that others saw it.
+  v1.5 covers auxiliary and validation analyses only. Deviations are listed with the paper.
 - Confirmatory data window: 2026-12-04 to 2027-03-03 (UTC days).
 - The time this file was pushed to GitHub, and any third-party archive of this page,
   is the external evidence that these exact files existed by that time.

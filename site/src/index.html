@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>OpenSatTrust — 空の地図は、どこまで本当？</title>
+<title>OpenSatTrust — 公開の軌道は、運用者の軌道とどこまで一致する？</title>
 <meta name="description" content="公開されている衛星の軌道は、運用者の軌道とどこまで一致している？ Starlink 11,181機とISSについて、公開データと運用者の軌道を毎日突き合わせる独立プロジェクトの試作。">
 <meta name="theme-color" content="#05070c">
 <meta name="robots" content="noindex"><!-- OST:ROBOTS (publish build switches this to index,follow) -->
 <link rel="canonical" href="__SITE_URL__">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OpenSatTrust">
-<meta property="og:title" content="OpenSatTrust — 空の地図は、どこまで本当？ / How true is the public map of the sky?">
+<meta property="og:title" content="OpenSatTrust — 公開の軌道は、運用者の軌道とどこまで一致する？ / How closely do public orbits agree with operator orbits?">
 <meta property="og:description" content="公開されている衛星の軌道を、運用者の軌道と毎日突き合わせる独立プロジェクト。衝突確率ではありません。 An independent daily check of public satellite orbits against operator orbits. Not a collision probability.">
 <meta property="og:url" content="__SITE_URL__">
 <meta property="og:image" content="__SITE_URL__assets/og.jpg">
@@ -20,7 +20,7 @@
 <meta property="og:locale" content="ja_JP">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="OpenSatTrust — How true is the public map of the sky?">
+<meta name="twitter:title" content="OpenSatTrust — How closely do public orbits agree with operator orbits?">
 <meta name="twitter:description" content="An independent daily check of public satellite orbits against operator orbits. Not a collision probability; not for operational use.">
 <meta name="twitter:image" content="__SITE_URL__assets/og.jpg">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -74,10 +74,10 @@
   <div class="vignette" aria-hidden="true"></div>
 
   <div class="hero-copy">
-    <p class="kicker mono"><span class="blink" aria-hidden="true"></span><span class="ja">公開軌道の“正直さ”調査 · スナップショット</span><span class="en">Orbital honesty survey · snapshot</span> <span data-v="snap_jst"></span></p>
+    <p class="kicker mono"><span class="blink" aria-hidden="true"></span><span class="ja">公開軌道と運用者軌道の一致度 · スナップショット</span><span class="en">Public–operator orbit agreement · snapshot</span> <span data-v="snap_jst"></span></p>
     <h1 id="hero-title">
-      <span class="ja">空の地図は、<br>どこまで<em>本当</em>？</span>
-      <span class="en">How true is the<br>public map of <em>the sky</em>?</span>
+      <span class="ja">公開の軌道は、<br>どこまで<em>一致</em>する？</span>
+      <span class="en">How closely do<br>public orbits <em>agree</em>?</span>
     </h1>
     <p class="lede hero-sub ja"><b>公開の軌道と、運用者自身の軌道。2つはどこまで一致している？</b>（運用者の軌道も“正解”ではなく、ひとつのモデルです）</p>
     <p class="lede hero-sub en"><b>Public orbits vs the operators’ own: how far apart are they?</b> (The operator orbit is a model too, not ground truth.)</p>
@@ -255,8 +255,8 @@
         <div data-if="within">
         <span class="log-t mono">VERDICT · WITHIN ENVELOPE</span>
         <h3><span class="ja">公開データだけでは、分からない。</span><span class="en">Public data alone can’t tell.</span></h3>
-        <p class="ja">本当はもっと近いかもしれないし、ずっと遠いかもしれない。だからこそ、運用者が持つ正確な軌道が大切なのです。これは衝突確率ではありません。</p>
-        <p class="en">They may be closer, or much farther apart. That is exactly why operators’ precise orbits matter. This is not a collision probability.</p>
+        <p class="ja">本当はもっと近いかもしれないし、ずっと遠いかもしれない。公開データだけでは、どちらとも言えません。これは衝突確率ではありません。</p>
+        <p class="en">They may be closer, or much farther apart. Public data alone cannot tell which. This is not a collision probability.</p>
         </div>
         <div data-if="outside" hidden>
         <span class="log-t mono">VERDICT · OUTSIDE ENVELOPE</span>
@@ -299,8 +299,8 @@
         <li><span class="ja">ISSとの25km未満</span><span class="en">With the ISS, under 25 km</span><b data-v="ap_iss"></b></li>
         <li><span class="ja">ずれの目安の中央値</span><span class="en">Median envelope</span><b><span data-v="ap_env_p50"></span> km</b></li>
       </ul>
-      <p class="pull ja">公開データが「25km」と言っても、その数字自体が誤差の中にあることがほとんど。</p>
-      <p class="pull en">When public data says “25 km,” that number almost always sits inside its own error.</p>
+      <p class="pull ja">公開データで「25km」と計算されても、その数字は公開軌道と運用者軌道の食い違いの幅の中にあることがほとんどです。</p>
+      <p class="pull en">When public data gives “25 km,” that number usually sits inside the public-vs-operator disagreement envelope.</p>
     </div>
   </div>
 </section>

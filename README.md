@@ -1,6 +1,6 @@
 # OpenSatTrust
 
-**空の地図は、どこまで本当？ — How true is the public map of the sky?**<br>
+**公開の軌道は、運用者の軌道とどこまで一致する？ — How closely do public orbits agree with operator orbits?**<br>
 公開の軌道と運用者自身の軌道、その食い違いを毎日はかる / Measuring, every day, how far public orbits and the operators' own orbits disagree.
 
 🌐 **Live site / サイト：<https://daiki-fukuda-space.github.io/opensattrust/>** · Data: [summary.json](https://daiki-fukuda-space.github.io/opensattrust/data/summary.json) · [trust_latest.csv](https://daiki-fukuda-space.github.io/opensattrust/data/trust_latest.csv)
@@ -18,7 +18,7 @@
 ### これは何？
 誰でも使える**公開の軌道データ**（CelesTrak の GP / SGP4）と、**運用者自身が出している軌道**（CelesTrak 経由の Supplemental GP：Starlink は SpaceX、ISS は NASA）を、毎日1回、1機ずつ突き合わせます。
 
-- どの衛星の公開軌道が「そのまま信じてよい」か、「大きくずれている」かを 5段階で示します（TRUST / WATCH / STALE / DIVERGED / UNUSABLE）。
+- どの衛星の公開軌道が運用者の軌道と「よく一致している」か、「大きく食い違っている」かを 5段階で示します（TRUST / WATCH / STALE / DIVERGED / UNUSABLE）。
 - 公開データだけで計算した「今後24時間の近いすれ違い」に、そのずれの大きさ（誤差の幅）を添えて示します。
 - 結果は静的サイト（探検モード / 研究者モード、日本語・英語）と CSV / JSON で公開します。
 
@@ -58,10 +58,11 @@ cd site && python3 -m http.server 8765 --bind 127.0.0.1
 テスト（ネット接続なし）：`pip install -r requirements-dev.txt && python -m pytest tests`。感度分析の再現：`OST_RAW=data/raw python scripts/sensitivity.py`。
 
 ### CelesTrak への配慮
-- **取得するのは1か所だけ**：毎日の計算は1台のメンテナ用マシンで行い、完成したサイトを `gh-pages` に、日次の要約を `history/` に送ります。GitHub のワークフローは手動の予備で、定期実行はしません（CelesTrak に二重の負荷をかけないため）。
+- **取得は原則1か所だけ**：毎日の計算は1台のメンテナ用マシンで行い、完成したサイトを `gh-pages` に、日次の要約を `history/` に送ります。GitHub のワークフローは手動の予備で、定期実行はしません（CelesTrak に二重の負荷をかけないため）。
 - 各ファイルは**1日1回だけ**取得（20時間以内の再取得はしない）。生データはコミットしません。
 - 公式に文書化された `gp.php` / `sup-gp.php` の CSV 形式だけを使い、gzip 圧縮で取得します。
-- **200 以外の応答が1回でも返ったら、その場で全リクエストを止めて失敗**します（再試行しません）。前日のサイトはそのまま残ります。
+- **200 以外の応答が1回でも返ったら、その場で全リクエストを止めて失敗**します（このサイト用の取得は再試行しません）。前日のサイトはそのまま残ります。
+- 研究用の非公開の補助取得（対照群）は、通信が途中で切れたときに限り、60秒あけて1回だけ取り直します（HTTP エラーでは取り直しません）。メンテナ用マシンが止まった日に限り、別のメンテナ用マシンが同じファイルを1日1回だけ取得することがあります（計算には使わず、記録だけ残します）。
 - サイトには生の GP / SupGP 要素を載せません。地球儀の位置は表示用の近似です。
 
 ### データとライセンス
@@ -77,8 +78,8 @@ cd site && python3 -m http.server 8765 --bind 127.0.0.1
 ### What is this?
 Once a day, OpenSatTrust compares **public orbital data** (CelesTrak GP, for SGP4) with **the operators' own orbits** (CelesTrak Supplemental GP: SpaceX for Starlink, NASA for the ISS), one object at a time.
 
-- Every Starlink satellite gets one of five classes — TRUST / WATCH / STALE / DIVERGED / UNUSABLE — telling you whether its public orbit can be taken at face value.
-- A public-data-only 24-hour close-approach screen is shown together with an error envelope, so readers can see how much the public miss distance can be trusted.
+- Every Starlink satellite gets one of five classes — TRUST / WATCH / STALE / DIVERGED / UNUSABLE — describing how closely its public orbit agrees with the operator's own orbit (agreement, not accuracy or safety).
+- A public-data-only 24-hour close-approach screen is shown together with an error envelope, so readers can see how large the public-vs-operator disagreement is relative to the public miss distance.
 - Results are published as a static bilingual site (Explore mode and Research mode) plus CSV / JSON downloads.
 
 ### Classes (summary)
