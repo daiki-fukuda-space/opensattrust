@@ -10,8 +10,11 @@ Etiquette, following https://celestrak.org/usage-policy.php :
   * compressed transfer (Accept-Encoding: gzip) and the compact CSV format;
   * an identifying User-Agent with the project URL;
   * a pause between requests;
-  * on ANY non-200 response or network error for GP/SupGP: stop immediately, no retries,
-    exit non-zero so a human looks at it. Files already saved this run are kept.
+  * one rule for every box -> CelesTrak fetch (about-me #37): HTTP errors (4xx/5xx) and redirects
+    (3xx, never followed) stop immediately and are never retried; a network error or an incomplete /
+    broken body gets exactly one retry after 60 s; a second failure in a row stops. This module makes
+    one attempt per call (the control-group caller adds the one retry) and exits non-zero so a human
+    looks at it. Files already saved this run are kept. See DATA_NOTICE.md for the daily counts.
   * SATCAT (https://celestrak.org/pub/satcat.csv) is also fetched at most once per day
     and cached; a SATCAT failure is a warning only and does not stop the run.
 """

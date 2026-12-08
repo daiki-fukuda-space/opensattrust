@@ -35,14 +35,15 @@ requests per day:**
 - 1 SATCAT file, at most once per local day (cached);
 - 2 decay pages for a private re-entry archive (`table-last.php?SPECIAL=impending`, `decayed-with-last.php?FORMAT=csv`).
 
-**Retries** (same rule for every GP / SupGP file).
-- **HTTP errors (4xx/5xx) are never retried.**
+**Retries** (one rule for every box → CelesTrak request: GP, SupGP, SATCAT and the decay pages).
+- **HTTP errors (4xx/5xx) and redirects (3xx, never followed) are never retried.**
 - **A network error, or an incomplete / broken response body, gets one retry after 60 s**, and no more.
 - Comparison files: the first error that remains stops the rest of those files for the day.
-- SATCAT and the two decay pages: one attempt, no retry; a failure is skipped until the next day.
-- **Upper bound on a bad day: 27 requests** (site 12 + comparison 12 + SATCAT 1 + decay pages 2). On a day the main run fails, a backup machine may fetch the 10 GP/SupGP files (no `visual`, no `cosmos-2251-debris`, no SATCAT) once each, with one retry after 60 s on a network error and none on an HTTP error; those files are kept separately. With the backup, the upper bound is 47.
+- SATCAT and the two decay pages follow the same rule: no retry on HTTP errors or redirects; one retry after 60 s on a network error or a broken body; a second failure in a row stops.
+- Two failures in a row stop that file.
+- **Upper bound on a bad day: 30 requests** (site 12 + comparison 12 + SATCAT 2 + decay pages 4). On a day the main run fails, a backup machine may fetch the 10 GP/SupGP files (no `visual`, no `cosmos-2251-debris`, no SATCAT) once each, with one retry after 60 s on a network error and none on an HTTP error; those files are kept separately. With the backup, the upper bound is 50.
 
-The code in this repository (`ost/fetch.py`, used by `scripts/run_daily.sh` and the manual workflow) is stricter: it stops all requests at the first non-200 response and never retries.
+Note: the code in this repository (`ost/fetch.py`, used by `scripts/run_daily.sh` and the manual workflow) makes one attempt per call and never retries; it is not the daily production fetch.
 
 A SATCAT failure is a warning only and does not stop the daily run.
 
@@ -66,11 +67,12 @@ A SATCAT failure is a warning only and does not stop the daily run.
 - SATCAT 1ファイル（1日1回まで、キャッシュを使う）。
 - 非公開の再突入アーカイブ用に、落下情報のページ2つ（`table-last.php?SPECIAL=impending`、`decayed-with-last.php?FORMAT=csv`）。
 
-再試行（GP / SupGP のすべてのファイルで同じ決まり）：
-- **HTTP エラー（4xx/5xx）では取り直しません。**
+再試行（box から CelesTrak へのすべての取得で同じ決まり：GP・SupGP・SATCAT・落下情報のページ）：
+- **HTTP エラー（4xx/5xx）とリダイレクト（3xx。追いかけません）では取り直しません。**
 - **通信エラー、または応答が途中で切れた・壊れていたときに限り、60秒あけて1回だけ取り直します**（それ以上は取り直しません）。
 - 比較用：それでも残ったエラーが出たら、その日の残りの比較用の取得は止めます。
-- SATCAT と落下情報の2ページ：1回だけ試し、再試行はしません。失敗した日は翌日まで取りません。
-- **失敗が重なった日の上限は27リクエスト**（サイト用12＋比較用12＋SATCAT 1＋落下情報2）です。メイン実行が失敗した日は、予備のマシンが GP / SupGP の10ファイル（`visual`・`cosmos-2251-debris`・SATCAT は除く）を1回ずつ取ることがあります。通信エラーのときだけ60秒あけて1回取り直し、HTTP エラーでは取り直しません。取得したファイルは別に保管します。予備まで含めた上限は47リクエストです。
+- SATCAT と落下情報の2ページも同じ決まりです：HTTP エラー・リダイレクトでは取り直さず、通信エラーや壊れた応答のときだけ60秒後に1回取り直し、2回続けて失敗したら止めます。
+- 2回続けて失敗したら、そのファイルは止めます。
+- **失敗が重なった日の上限は30リクエスト**（サイト用12＋比較用12＋SATCAT 2＋落下情報4）です。メイン実行が失敗した日は、予備のマシンが GP / SupGP の10ファイル（`visual`・`cosmos-2251-debris`・SATCAT は除く）を1回ずつ取ることがあります。通信エラーのときだけ60秒あけて1回取り直し、HTTP エラーでは取り直しません。取得したファイルは別に保管します。予備まで含めた上限は50リクエストです。
 
-このリポジトリのコード（`ost/fetch.py`。`scripts/run_daily.sh` と手動ワークフローで使用）はもっと厳しく、200 以外の応答が1回でも返ったら全リクエストを止め、再試行しません。
+補足：このリポジトリのコード（`ost/fetch.py`。`scripts/run_daily.sh` と手動ワークフローで使用）は1回の呼び出しで1回だけ試し、再試行しません。毎日の本番の取得ではありません。
