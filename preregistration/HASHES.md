@@ -30,3 +30,7 @@ so anyone can check them against the hashes below.
 v1.4 (added 2026-12-04) fixes only the wording to be used for each possible outcome; it does not change the decision rules.
 v1.5 (added 2026-12-04) fixes the rules for auxiliary and validation analyses only; it does not change the decision rules or v1.4.
 v1.7 (added 2026-12-07) transcribes the frozen analysis code and includes the v1.6 wording change (one sentence of v1.4 §1); it does not change the decision rules or v1.0–v1.5.
+
+Interim count check (added 2026-12-08): `interim_counts.py` `6fd863576128308dbc89cd8377af1cfe454872e5ae0723915282e368e76936e2`.
+It prints only how many rows and satellites each cell has (no values, signs or decision). It is not the analysis and does not change any rule.
+An earlier version (`c2897cfe1012007fc0cbd0e18b76d149cf8e15bdf46d403a37873b94bf321d1e`, 2026-12-03) was not recorded publicly; the new one adds one count column.
