@@ -17,7 +17,7 @@
 GP data distributed by CelesTrak originate from the U.S. Space Force catalogue; operator ephemerides originate from
 the operators. At the time of writing (checked 2026-12-01) we did not find an explicit redistribution licence or a
 required attribution string on those pages, so this project:
-- **does not commit or redistribute raw GP / SupGP element sets or the SATCAT file** (they are fetched once per day and cached privately);
+- **does not commit or redistribute raw GP / SupGP element sets or the SATCAT file** (they are fetched about once per day and cached privately; see *Fetch etiquette*);
 - publishes only **derived results** (per-object error distances, classes, close-approach summaries) and a
   **display-only orbit fit** used to draw the globe, which is not suitable for any analysis;
 - credits the source as: *"Orbital data: CelesTrak (celestrak.org). Operator ephemerides via CelesTrak Supplemental GP
@@ -27,8 +27,21 @@ If you reuse the derived files, please keep that credit and check CelesTrak's cu
 in this repository does **not** grant any rights in third-party data. If a data provider asks us to change how we use
 or present their data, we will.
 
-**Fetch etiquette.** One download per file per day, gzip, CSV, identifying User-Agent, documented endpoints only.
-For GP/SupGP, stop on any non-200 response (see `ost/fetch.py`). A SATCAT failure is a warning only and does not stop the daily run.
+**Fetch etiquette.** Documented endpoints only, `FORMAT=csv`, gzip where offered, and a User-Agent that names the
+project (it does not yet carry a contact address). One maintainer machine runs one scheduled fetch per day. **Normally 15
+requests per day:**
+- 6 site files: GP `starlink`, `stations`, `visual`, `cosmos-2251-debris`; SupGP `starlink`, `iss`;
+- 6 comparison files (private research use, not published): GP `iridium-NEXT`, `oneweb`, `gps-ops`; SupGP `iridium`, `oneweb`, `gps`;
+- 1 SATCAT file, at most once per local day (cached);
+- 2 decay pages for a private re-entry archive (`table-last.php?SPECIAL=impending`, `decayed-with-last.php?FORMAT=csv`).
+
+**Retries.**
+- Comparison files: one retry after 60 s, only after a network error or an incomplete response body; never after an HTTP 4xx/5xx. The first remaining error stops the rest of those files for the day.
+- SATCAT and the two decay pages: one attempt, no retry; a failure is skipped until the next day.
+- The six site files, as fetched by the maintainer's current production script: up to three attempts per file (10 s and 20 s waits) after any error, **including HTTP errors**. The code in this repository (`ost/fetch.py`, used by `scripts/run_daily.sh` and the manual workflow) is stricter: it stops all requests at the first non-200 response and does not retry.
+- **Upper bound on a bad day: 33 requests** (18 + 12 + 1 + 2). On a day the main run fails, a backup machine may fetch the 10 GP/SupGP files (no `visual`, no `cosmos-2251-debris`, no SATCAT) once each, with one retry after 60 s on a network error and none on an HTTP error; those files are kept separately.
+
+A SATCAT failure is a warning only and does not stop the daily run.
 
 **Derived outputs published by the site** (`site/data/`): `summary.json`, `trust_latest.csv`,
 `approaches_summary.json`, `approaches_latest.csv`. Local file paths are removed.
@@ -38,8 +51,20 @@ For GP/SupGP, stop on any non-200 response (see `ost/fetch.py`). A SATCAT failur
 **出典**：軌道データはすべて [CelesTrak](https://celestrak.org)（Dr. T.S. Kelso 運営）から取得しています。GP（`starlink` / `stations` / `visual` / `cosmos-2251-debris`）と Supplemental GP（`starlink` = SpaceX の軌道から作成、`iss` = NASA の軌道から作成）、および比較前の落下済み除外に使う衛星台帳 SATCAT（`https://celestrak.org/pub/satcat.csv`）です。
 
 **条件**：CelesTrak のデータの利用には、CelesTrak 自身の[利用方針](https://celestrak.org/usage-policy.php)などが適用されます。2026-12-01 時点で、明示的な再配布ライセンスや必須の表記文は見つからなかったため、このプロジェクトでは：
-- **生の GP / SupGP 要素と SATCAT ファイルはコミットも再配布もしません**（1日1回取得し、非公開のキャッシュにだけ置きます）。
+- **生の GP / SupGP 要素と SATCAT ファイルはコミットも再配布もしません**（おおむね1日1回取得し、非公開のキャッシュにだけ置きます。取得の詳細は下の「取得の頻度と再試行」）。
 - 公開するのは**計算結果**（機体ごとの誤差、判定、すれ違いの要約）と、地球儀を描くための**表示用の近似軌道**だけです（解析には使えません）。
 - 出典を「Orbital data: CelesTrak (celestrak.org). Operator ephemerides via CelesTrak Supplemental GP (SpaceX for Starlink; NASA for the ISS).」と表記します。
 
 このリポジトリの MIT ライセンスは、第三者のデータに対する権利を与えるものではありません。データ提供者から使い方や見せ方の変更を求められた場合は、それに従います。
+
+**取得の頻度と再試行**：公式に文書化された取得先だけを使い、User-Agent にはプロジェクト名を入れています（連絡先はまだ入っていません）。メンテナ用の1台が、1日1回の定時で取得します。**通常は1日15リクエスト**です。
+- サイト用6ファイル：GP（`starlink` / `stations` / `visual` / `cosmos-2251-debris`）と SupGP（`starlink` / `iss`）。
+- 比較用6ファイル（研究用の非公開）：GP（`iridium-NEXT` / `oneweb` / `gps-ops`）と SupGP（`iridium` / `oneweb` / `gps`）。
+- SATCAT 1ファイル（1日1回まで、キャッシュを使う）。
+- 非公開の再突入アーカイブ用に、落下情報のページ2つ（`table-last.php?SPECIAL=impending`、`decayed-with-last.php?FORMAT=csv`）。
+
+再試行：
+- 比較用：通信エラーまたは応答が途中で切れたときに限り、60秒あけて1回だけ取り直します。HTTP 4xx/5xx では取り直しません。それでも残ったエラーが出たら、その日の残りの比較用の取得は止めます。
+- SATCAT と落下情報の2ページ：1回だけ試し、再試行はしません。失敗した日は翌日まで取りません。
+- サイト用6ファイル（現在の運用スクリプトでの取得）：エラーが出ると、HTTP エラーを含め、1ファイルにつき最大3回まで試します（10秒、20秒あけて）。このリポジトリのコード（`ost/fetch.py`。`scripts/run_daily.sh` と手動ワークフローで使用）はもっと厳しく、200 以外の応答が1回でも返ったら全リクエストを止め、再試行しません。
+- **失敗が重なった日の上限は33リクエスト**（18＋12＋1＋2）です。メイン実行が失敗した日は、予備のマシンが GP / SupGP の10ファイル（`visual`・`cosmos-2251-debris`・SATCAT は除く）を1回ずつ取ることがあります。通信エラーのときだけ60秒あけて1回取り直し、HTTP エラーでは取り直しません。取得したファイルは別に保管します。
