@@ -61,9 +61,9 @@ cd site && python3 -m http.server 8765 --bind 127.0.0.1
 - **取得は原則1か所だけ**：毎日の計算は1台のメンテナ用マシンで行い、完成したサイトを `gh-pages` に、日次の要約を `history/` に送ります。GitHub のワークフローは手動の予備で、定期実行はしません（CelesTrak に二重の負荷をかけないため）。
 - 取得はメンテナ用1台の**1日1回の定時実行**です。通常は**1日15リクエスト**：サイト用6（GP `starlink`/`stations`/`visual`/`cosmos-2251-debris`、SupGP `starlink`/`iss`）、研究用の比較6（GP `iridium-NEXT`/`oneweb`/`gps-ops`、SupGP `iridium`/`oneweb`/`gps`。非公開）、SATCAT 1、非公開の再突入アーカイブ用の落下情報ページ2。生データはコミットしません。
 - 公式に文書化された `gp.php` / `sup-gp.php` の CSV 形式（ほかは SATCAT と落下情報の2ページ）だけを使い、gzip 圧縮で取得します。
-- **このリポジトリのコード**（`ost/fetch.py`）は、200 以外の応答が1回でも返ったら、その場で全リクエストを止めて失敗し、再試行しません。前日のサイトはそのまま残ります。ただし**サイト用6ファイルの現在の運用スクリプト**は、エラー（HTTP エラー含む）のとき1ファイルにつき最大3回まで試します（10秒、20秒あけて）。
-- 比較用6ファイル：通信エラーまたは応答が途中で切れたときに限り、60秒あけて1回だけ取り直します（HTTP 4xx/5xx では取り直さず、残ったエラーが出たらその日の残りは止めます）。SATCAT と落下情報の2ページは1回だけ試し、再試行しません。
-- 失敗が重なった日の上限は**33リクエスト**（18＋12＋1＋2）です。メンテナ用マシンが止まった日に限り、別のメンテナ用マシンが GP / SupGP の10ファイル（`visual`・`cosmos-2251-debris`・SATCAT は除く）を1回ずつ取ることがあります（通信エラーのときだけ60秒あけて1回取り直し、HTTP エラーでは取り直しません。計算には使わず、別に保管します）。
+- **再試行（GP / SupGP のすべて）**：**HTTP エラー（4xx/5xx）では取り直しません。** 通信エラー、または応答が途中で切れた・壊れていたときに限り、60秒あけて1回だけ取り直します。取得に失敗した日は前日のサイトがそのまま残ります。
+- 比較用6ファイルは、それでも残ったエラーが出たらその日の残りを止めます。SATCAT と落下情報の2ページ：1回だけ試し、再試行しません。
+- 失敗が重なった日の上限は**27リクエスト**（サイト用12＋比較用12＋SATCAT 1＋落下情報2）です。メンテナ用マシンが止まった日に限り、別のメンテナ用マシンが GP / SupGP の10ファイル（`visual`・`cosmos-2251-debris`・SATCAT は除く）を1回ずつ取ることがあります（通信エラーのときだけ60秒あけて1回取り直し、HTTP エラーでは取り直しません。計算には使わず、別に保管します）。予備まで含めた上限は47です。
 - サイトには生の GP / SupGP 要素を載せません。地球儀の位置は表示用の近似です。
 
 ### データとライセンス
@@ -122,9 +122,9 @@ Tests (no network): `pip install -r requirements-dev.txt && python -m pytest tes
 - **One fetcher only:** the daily run happens on a single maintainer machine, which pushes the built site to `gh-pages` and the daily summaries to `history/`. The GitHub workflow is a manual fallback and is not scheduled, so CelesTrak is never loaded twice.
 - One scheduled fetch per day from a single maintainer machine. **Normally 15 requests per day:** 6 site files (GP `starlink`/`stations`/`visual`/`cosmos-2251-debris`, SupGP `starlink`/`iss`), 6 private comparison files for research (GP `iridium-NEXT`/`oneweb`/`gps-ops`, SupGP `iridium`/`oneweb`/`gps`), 1 SATCAT file, and 2 decay pages for a private re-entry archive. Raw files are never committed.
 - Only the documented `gp.php` / `sup-gp.php` endpoints (plus SATCAT and the two decay pages), `FORMAT=csv`, gzip transfer, and an identifying User-Agent.
-- **The code in this repository** (`ost/fetch.py`) stops all requests at the first non-200 response — no retries — and the job fails, leaving the previous site online. The maintainer's **current production script for the six site files** is less strict: after any error (HTTP errors included) it makes up to three attempts per file (10 s and 20 s waits).
-- Comparison files: one retry after 60 s, only after a network error or an incomplete body, never after an HTTP 4xx/5xx; the first remaining error stops the rest of those files for the day. SATCAT and the two decay pages: one attempt, no retry.
-- Upper bound on a bad day: **33 requests** (18 + 12 + 1 + 2). On a day the main run fails, a backup machine may fetch the 10 GP/SupGP files (no `visual`, `cosmos-2251-debris` or SATCAT) once each, retrying once after 60 s on a network error only; those files are kept separately and are not used for the site.
+- **Retries (every GP / SupGP file):** **HTTP errors (4xx/5xx) are never retried.** A network error, or an incomplete / broken response body, gets one retry after 60 s, and no more. If the fetch fails, the previous site stays online.
+- Comparison files: the first error that remains stops the rest of those files for the day. SATCAT and the two decay pages: one attempt, no retry.
+- Upper bound on a bad day: **27 requests** (site 12 + comparison 12 + SATCAT 1 + decay pages 2). On a day the main run fails, a backup machine may fetch the 10 GP/SupGP files (no `visual`, `cosmos-2251-debris` or SATCAT) once each, retrying once after 60 s on a network error only; those files are kept separately and are not used for the site. With the backup, the upper bound is 47.
 - The site does not redistribute raw GP / SupGP element sets; globe positions come from a display-only fit.
 
 ### Repository layout
