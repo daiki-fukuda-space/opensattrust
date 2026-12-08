@@ -26,10 +26,13 @@ so anyone can check them against the hashes below.
 | 62-H1prime-addendum-v1.4.md | `70ee2a1552ac3d5843767cb1e2302e30d6ad4c9f26853b06b11305f6b913594f` | 2026-12-04 01:08:26 |
 | 62-H1prime-addendum-v1.5.md | `35c0cfce94fdd6ede37f5b1d542b8ac764de7b6d0d10f6dcaf5111af356d5506` | 2026-12-04 05:04:41 |
 | 62-H1prime-addendum-v1.7.md | `5db29b06739fa2ab8da1a98292dfb8c942e7cc4113534e1dbdcff6d8b43344dc` | 2026-12-07 16:34:40 |
+| 62-H1prime-addendum-v1.8.md | `08480a7640f861c134ac6d958ec32a452c2653fbb5f419952c808593c61a982a` | 2026-12-08 14:30:49 |
 
 v1.4 (added 2026-12-04) fixes only the wording to be used for each possible outcome; it does not change the decision rules.
 v1.5 (added 2026-12-04) fixes the rules for auxiliary and validation analyses only; it does not change the decision rules or v1.4.
 v1.7 (added 2026-12-07) transcribes the frozen analysis code and includes the v1.6 wording change (one sentence of v1.4 §1); it does not change the decision rules or v1.0–v1.5.
+v1.8 (added 2026-12-08) adds the four reporting rules that the frozen code does not compute (extension, first/second half, control ±0.05, Starlink-minus-control ΔP) and the one entry point of the main run. It does not change the decision rules, thresholds, seed or the frozen code. It was frozen after eight rounds of external review, without any confirmatory value or decision opened (counts only). Script `62-report.py` `0c73ac7ab1f262463e4adcac8c6c3a34d798e032b93a90c81039c9e00c134388`.
+Later, the main run's inputs are published here as lines of the form `- v1.8 extension record sha256: <hex>` and `- v1.8 input manifest sha256: <hex>`.
 
 Interim count check (added 2026-12-08): `interim_counts.py` `6fd863576128308dbc89cd8377af1cfe454872e5ae0723915282e368e76936e2`.
 It prints only how many rows and satellites each cell has (no values, signs or decision). It is not the analysis and does not change any rule.
