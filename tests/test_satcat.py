@@ -68,3 +68,139 @@ def test_ensure_unavailable_when_no_cache(tmp_path, monkeypatch):
     assert decayed == set()
     assert meta["status"] == "unavailable"
     assert meta["warning"]
+
+
+# --- At most one SATCAT fetch attempt per local day (about-me #42) ---------
+# No network: _download (or, where present, the single attempt _download_once
+# inside it) is replaced; real sockets are blocked.
+import socket
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+import ost.satcat as satcat
+
+DAY1 = datetime(2026, 12, 10, 3, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    def blocked(*a, **k):
+        raise AssertionError("network access attempted in an offline test")
+    monkeypatch.setattr(socket.socket, "connect", blocked)
+    monkeypatch.setattr(socket, "create_connection", blocked)
+
+
+def _setup(tmp_path, monkeypatch, cache_days_old=None):
+    """Cache path in tmp; fetch on (as in daily.yml and run_once.sh)."""
+    cache = tmp_path / "satcat.csv"
+    monkeypatch.setenv("OST_SATCAT_CACHE", str(cache))
+    monkeypatch.delenv("OST_SATCAT_FETCH", raising=False)
+    monkeypatch.setattr(satcat, "_user_agent", lambda: "test")
+    if cache_days_old is not None:
+        _write_catalog(cache, [
+            {"OBJECT_NAME": "DEAD", "OBJECT_ID": "2020-002A", "NORAD_CAT_ID": "555", "DECAY_DATE": "2026-12-01"},
+        ])
+        fetched = DAY1 - timedelta(days=cache_days_old)
+        satcat._write_meta({"status": "ok", "fetched_utc": fetched.isoformat(timespec="seconds")},
+                           str(cache) + ".meta.json")
+    return cache
+
+
+def _at(monkeypatch, now):
+    monkeypatch.setattr(satcat, "utcnow", lambda: now)
+
+
+def _three_calls():
+    """The three callers in one daily run: fetch, score, approaches."""
+    return [ensure_satcat() for _ in range(3)]
+
+
+def _stub_download(monkeypatch, error=None):
+    calls = []
+
+    def fake(url, dest, ua, *a, **k):
+        calls.append(url)
+        if error:
+            raise RuntimeError(error)
+        _write_catalog(dest, [
+            {"OBJECT_NAME": "DEAD", "OBJECT_ID": "2020-002A", "NORAD_CAT_ID": "777", "DECAY_DATE": "2026-12-09"},
+        ])
+        return satcat.decayed_ids_from_csv(dest)
+    monkeypatch.setattr(satcat, "_download", fake)
+    return calls
+
+
+def test_success_day_fetches_once(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch, cache_days_old=1)
+    _at(monkeypatch, DAY1)
+    calls = _stub_download(monkeypatch)
+    results = _three_calls()
+    assert len(calls) == 1
+    assert [m["status"] for _, m in results] == ["ok", "ok", "ok"]
+    assert all(777 in d for d, _ in results)
+
+
+@pytest.mark.parametrize("cache_days_old,expected", [(2, "stale_cache"), (None, "unavailable")])
+def test_http_error_day_no_second_attempt(tmp_path, monkeypatch, cache_days_old, expected):
+    _setup(tmp_path, monkeypatch, cache_days_old=cache_days_old)
+    _at(monkeypatch, DAY1)
+    calls = _stub_download(monkeypatch, error="HTTP 503 for SATCAT-URL")
+    results = _three_calls()
+    assert len(calls) == 1
+    assert [m["status"] for _, m in results] == [expected] * 3
+
+
+@pytest.mark.parametrize("cache_days_old,expected", [(2, "stale_cache"), (None, "unavailable")])
+def test_network_error_twice_day_no_further_attempt(tmp_path, monkeypatch, cache_days_old, expected):
+    """A day whose fetch failed with a network error on both tries.
+
+    With the in-run retry of _download (a273eea, one retry after 60 s), the
+    single attempts are counted: exactly 2 that day, from the first caller only.
+    Without it, _download itself is counted: exactly 1.
+    """
+    _setup(tmp_path, monkeypatch, cache_days_old=cache_days_old)
+    _at(monkeypatch, DAY1)
+    if hasattr(satcat, "_download_once"):
+        attempts = []
+
+        def once(url, dest, ua, *a, **k):
+            attempts.append(url)
+            raise RuntimeError(f"network error for {url}: timed out")
+        monkeypatch.setattr(satcat, "_download_once", once)
+        monkeypatch.setattr(satcat, "RETRY_PAUSE_S", 0)
+        expected_attempts = 2
+    else:
+        attempts = _stub_download(monkeypatch, error="network error for SATCAT-URL: timed out")
+        expected_attempts = 1
+    results = _three_calls()
+    assert len(attempts) == expected_attempts
+    assert [m["status"] for _, m in results] == [expected] * 3
+
+
+def test_next_day_fetches_again(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch, cache_days_old=2)
+    _at(monkeypatch, DAY1)
+    calls = _stub_download(monkeypatch, error="HTTP 503 for SATCAT-URL")
+    _three_calls()
+    assert len(calls) == 1
+    _at(monkeypatch, DAY1 + timedelta(days=1))
+    calls_ok = _stub_download(monkeypatch)
+    results = _three_calls()
+    assert len(calls_ok) == 1
+    assert [m["status"] for _, m in results] == ["ok", "ok", "ok"]
+    _at(monkeypatch, DAY1 + timedelta(days=2))
+    calls_day3 = _stub_download(monkeypatch)
+    _three_calls()
+    assert len(calls_day3) == 1
+
+
+def test_fetch_off_never_downloads(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch, cache_days_old=2)
+    _at(monkeypatch, DAY1)
+    monkeypatch.setenv("OST_SATCAT_FETCH", "off")
+    calls = _stub_download(monkeypatch)
+    _, meta = ensure_satcat()
+    assert calls == []
+    assert meta["status"] == "stale_cache"
+    assert meta["warning"].startswith("SATCAT fetch disabled; ")

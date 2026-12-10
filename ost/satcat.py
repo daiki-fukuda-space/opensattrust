@@ -165,12 +165,31 @@ def _download(url, dest, ua, timeout=60):
     return decayed, n
 
 
+def _tried_today(meta, now):
+    """True if meta records a SATCAT fetch attempt on the same local day as now."""
+    tried = meta.get("last_attempt_utc")
+    if not tried:
+        return False
+    try:
+        dt = datetime.fromisoformat(tried)
+    except (TypeError, ValueError):
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return _local_date(dt) == _local_date(now)
+
+
 def ensure_satcat(fetch=None, cache_path=None, url=None):
     """Load decayed NORAD ids, fetching SATCAT at most once per local day.
 
     Returns (decayed_ids: set[int], meta: dict). Never raises for network
     errors: on failure, a cache up to STALE_MAX_DAYS old is reused, otherwise
     an empty set is returned and meta['status'] is 'unavailable'.
+
+    At most one fetch attempt per local day (about-me #42): the attempt is
+    recorded in the meta file before it starts, so a later caller on the
+    same day (fetch.py -> score.py -> approaches.py) only reads the cache,
+    also after a failed attempt.
     """
     cache_path = cache_path or os.environ.get("OST_SATCAT_CACHE") or CACHE_CSV
     meta_path = cache_path + ".meta.json" if cache_path != CACHE_CSV else CACHE_META
@@ -213,6 +232,20 @@ def ensure_satcat(fetch=None, cache_path=None, url=None):
             _write_meta(out, meta_path)
             return decayed, out
 
+    disabled_reason = "SATCAT fetch disabled"
+    if fetch and _tried_today(stored, now):
+        fetch = False
+        disabled_reason = "SATCAT already tried today (at most once per day)"
+    if fetch:
+        # Record the attempt before it starts; if that cannot be recorded, do not fetch.
+        mark = dict(stored) if stored else _meta_template()
+        mark["last_attempt_utc"] = now.isoformat(timespec="seconds")
+        try:
+            _write_meta(mark, meta_path)
+            stored = mark
+        except OSError as e:
+            fetch = False
+            disabled_reason = f"SATCAT attempt could not be recorded ({e}); not fetching"
     if fetch:
         try:
             decayed, n = _download(url, cache_path, _user_agent())
@@ -221,6 +254,7 @@ def ensure_satcat(fetch=None, cache_path=None, url=None):
             out["source_url"] = url
             out["cache_path"] = cache_path
             out["fetched_utc"] = now.isoformat(timespec="seconds")
+            out["last_attempt_utc"] = mark["last_attempt_utc"]
             out["n_rows"] = n
             out["n_decayed"] = len(decayed)
             _write_meta(out, meta_path)
@@ -243,13 +277,13 @@ def ensure_satcat(fetch=None, cache_path=None, url=None):
             out["warning"] = warn
             return set(), out
 
-    # fetch disabled
+    # fetch disabled, or already tried today
     age = cache_age_days(cache_path, stored, now)
     if os.path.isfile(cache_path) and os.path.getsize(cache_path) > 0:
         if age is not None and age <= STALE_MAX_DAYS:
             status = "ok" if cache_is_from_today(cache_path, stored, now) else "stale_cache"
             warning = None if status == "ok" else (
-                f"SATCAT fetch disabled; reusing cache {age:.1f} d old"
+                f"{disabled_reason}; reusing cache {age:.1f} d old"
             )
             if warning:
                 print(f"WARNING: {warning}", file=sys.stderr)
@@ -258,6 +292,6 @@ def ensure_satcat(fetch=None, cache_path=None, url=None):
     out = _meta_template()
     out["source_url"] = url
     out["cache_path"] = cache_path
-    out["warning"] = "SATCAT fetch disabled and no usable cache; comparison will not filter decayed objects"
+    out["warning"] = f"{disabled_reason} and no usable cache; comparison will not filter decayed objects"
     print(f"WARNING: {out['warning']}", file=sys.stderr)
     return set(), out
