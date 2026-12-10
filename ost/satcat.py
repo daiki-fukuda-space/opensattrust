@@ -5,7 +5,7 @@ Fetched at most once per local day and cached under data/cache/. A fetch
 failure is a warning only — scoring continues with a recent cache, or
 without the filter if no cache is available.
 """
-import csv, gzip, json, os, sys, urllib.error, urllib.request
+import csv, gzip, json, os, sys, time, http.client, urllib.error, urllib.request
 from datetime import datetime, timezone
 
 try:
@@ -140,8 +140,15 @@ def exclude_decayed(mapping, decayed):
     return kept, len(mapping) - len(kept)
 
 
-def _download(url, dest, ua, timeout=60):
-    """Write dest atomically. No retries. Raises on any non-200 or bad body."""
+# One rule for every box -> CelesTrak fetch (about-me #37, approved 2026-12-08):
+#   * HTTP errors (4xx/5xx) and redirects (3xx, never followed) are never retried;
+#   * a network error, or an incomplete / broken body, gets exactly ONE retry after RETRY_PAUSE_S;
+#   * a second failure in a row stops.
+RETRY_PAUSE_S = 60
+
+
+def _download_once(url, dest, ua, timeout=60):
+    """One attempt. Write dest atomically. Raises on any non-200, redirect or bad body."""
     req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept-Encoding": "gzip"})
     try:
         with _OPENER.open(req, timeout=timeout) as r:
@@ -150,7 +157,7 @@ def _download(url, dest, ua, timeout=60):
             body = r.read()
             if r.headers.get("Content-Encoding", "").lower() == "gzip":
                 body = gzip.decompress(body)
-    except urllib.error.HTTPError as e:
+    except urllib.error.HTTPError as e:  # 3xx (not followed), 4xx, 5xx
         raise RuntimeError(f"HTTP {e.code} for {url}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise RuntimeError(f"network error for {url}: {e}") from None
@@ -177,6 +184,29 @@ def _tried_today(meta, now):
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return _local_date(dt) == _local_date(now)
+
+
+def _download(url, dest, ua, timeout=60, sleep=time.sleep, retry_pause=None):
+    """Download with the one rule above.
+
+    HTTP errors / redirects: no retry. Network error or broken body (SATCAT not readable):
+    one retry after retry_pause seconds (default 60). A second failure raises.
+    """
+    if retry_pause is None:
+        retry_pause = RETRY_PAUSE_S
+    attempts = 0
+    while True:
+        attempts += 1
+        try:
+            return _download_once(url, dest, ua, timeout)
+        except Exception as e:  # noqa: BLE001
+            is_http = str(e).startswith("HTTP ")
+            retryable = isinstance(e, (RuntimeError, ValueError, UnicodeDecodeError,
+                                       http.client.HTTPException, OSError))
+            if not is_http and retryable and attempts < 2:
+                sleep(retry_pause)
+                continue
+            raise
 
 
 def ensure_satcat(fetch=None, cache_path=None, url=None):

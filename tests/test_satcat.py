@@ -204,3 +204,80 @@ def test_fetch_off_never_downloads(tmp_path, monkeypatch):
     assert calls == []
     assert meta["status"] == "stale_cache"
     assert meta["warning"].startswith("SATCAT fetch disabled; ")
+
+
+# --- One retry rule for a single download (about-me #37) -------------------
+# HTTP 4xx/5xx and redirects are never retried; a network error or a broken body
+# gets exactly one retry after 60 s; a second failure raises. No network: the
+# opener is replaced and sleep is recorded.
+import urllib.error
+
+
+class _Opener:
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+        self.calls = 0
+
+    def open(self, req, timeout=60):
+        self.calls += 1
+        out = self.outcomes.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        return out
+
+
+class _Resp:
+    status = 200
+    headers = {}
+
+    def __init__(self, body):
+        self._body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self._body
+
+
+_GOOD = ("OBJECT_NAME,OBJECT_ID,NORAD_CAT_ID,DECAY_DATE\n"
+         + "".join(f"OBJ-{i},1999-{i:03d}A,{20000 + i},\n" for i in range(1000))).encode()
+
+
+def _run_download(monkeypatch, tmp_path, outcomes):
+    opener = _Opener(outcomes)
+    monkeypatch.setattr(satcat, "_OPENER", opener)
+    sleeps = []
+    err = None
+    try:
+        satcat._download("https://example.invalid/satcat.csv", str(tmp_path / "s.csv"), "ua", sleep=sleeps.append)
+    except Exception as e:  # noqa: BLE001
+        err = e
+    return opener.calls, sleeps, err
+
+
+def test_download_http_error_not_retried(monkeypatch, tmp_path):
+    http503 = urllib.error.HTTPError("https://example.invalid/satcat.csv", 503, "x", {}, None)
+    calls, sleeps, err = _run_download(monkeypatch, tmp_path, [http503, _Resp(_GOOD)])
+    assert calls == 1 and sleeps == [] and err is not None
+
+
+def test_download_redirect_not_retried(monkeypatch, tmp_path):
+    http302 = urllib.error.HTTPError("https://example.invalid/satcat.csv", 302, "x", {}, None)
+    calls, sleeps, err = _run_download(monkeypatch, tmp_path, [http302, _Resp(_GOOD)])
+    assert calls == 1 and sleeps == [] and err is not None
+
+
+def test_download_network_error_one_retry_after_60s(monkeypatch, tmp_path):
+    calls, sleeps, err = _run_download(
+        monkeypatch, tmp_path, [urllib.error.URLError("down"), _Resp(_GOOD)])
+    assert calls == 2 and sleeps == [60] and err is None
+
+
+def test_download_two_network_errors_stop(monkeypatch, tmp_path):
+    calls, sleeps, err = _run_download(
+        monkeypatch, tmp_path, [urllib.error.URLError("a"), urllib.error.URLError("b"), _Resp(_GOOD)])
+    assert calls == 2 and sleeps == [60] and err is not None

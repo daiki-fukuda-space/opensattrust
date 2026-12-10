@@ -18,7 +18,7 @@ Etiquette, following https://celestrak.org/usage-policy.php :
   * SATCAT (https://celestrak.org/pub/satcat.csv) is also fetched at most once per day
     and cached; a SATCAT failure is a warning only and does not stop the run.
 """
-import csv, gzip, io, os, sys, time, urllib.error, urllib.request
+import csv, gzip, io, os, sys, time, http.client, urllib.error, urllib.request
 from datetime import timedelta
 
 try:  # package style (python -m ost.fetch) or plain script
@@ -58,7 +58,8 @@ def get(url, ua):
             return body.decode("utf-8")
     except urllib.error.HTTPError as e:  # includes 3xx that were not followed, 4xx, 5xx
         raise StopFetching(f"HTTP {e.code} for {url} — stopping all requests (see CelesTrak usage policy)") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as e:
+        # http.client.HTTPException covers IncompleteRead (a cut-off body), which is not an OSError.
         raise StopFetching(f"network error for {url}: {e} — stopping") from None
 
 
