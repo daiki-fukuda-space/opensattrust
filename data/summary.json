@@ -1,0 +1,395 @@
+{
+  "project": "OpenSatTrust",
+  "generated_utc": "2026-12-12T01:29:51+00:00",
+  "generated_jst": "2026-12-12 10:29 JST",
+  "method": "Propagate latest public GP (SGP4/OMM) to the epoch of the latest operator SupGP whose epoch had already occurred at fetch time. Compare TEME positions. Reference = published operator orbit (operator's model), not a measured position and not ground truth.",
+  "thresholds_km": {
+    "trust": 5.0,
+    "diverged": 25.0,
+    "unusable": 100.0,
+    "stale_days": 2.0,
+    "trust_age_days": 1.5,
+    "relative_factor": 5.0,
+    "relative_floor_km": 10.0
+  },
+  "timing_s_definition": "|along-track arc (in-plane phase angle x radius)| / |operator velocity| = seconds early/late; the 3-D error is NOT used",
+  "reference_premise": "Reference = operator-based SupGP (the operator's own SGP4-fitted model), not ground truth. err_km measures public-vs-operator disagreement.",
+  "snapshots": {
+    "gp_snapshots": [
+      {
+        "name": "cosmos-2251-debris",
+        "fetched_utc": "2026-12-12T01:29:27+00:00"
+      },
+      {
+        "name": "starlink",
+        "fetched_utc": "2026-12-12T01:29:27+00:00"
+      },
+      {
+        "name": "stations",
+        "fetched_utc": "2026-12-12T01:29:27+00:00"
+      },
+      {
+        "name": "visual",
+        "fetched_utc": "2026-12-12T01:29:27+00:00"
+      }
+    ],
+    "sup_snapshots": [
+      {
+        "name": "iss",
+        "fetched_utc": "2026-12-12T01:29:27+00:00"
+      },
+      {
+        "name": "starlink",
+        "fetched_utc": "2026-12-12T01:29:27+00:00"
+      }
+    ],
+    "n_gp": 11909,
+    "n_sup": 11159,
+    "n_malformed_rows_skipped": {
+      "gp": 0,
+      "sup": 0
+    },
+    "fetch_skew_hours": 0.0
+  },
+  "n_compared": 11157,
+  "n_sgp4_failed": 0,
+  "n_common_ids": 11157,
+  "n_objects_excluded_decayed": 0,
+  "satcat_status": "ok",
+  "satcat_fetched_utc": "2026-12-12T01:29:48+00:00",
+  "all": {
+    "n": 11157,
+    "p50_km": 3.235,
+    "p90_km": 18.963,
+    "p99_km": 77.052,
+    "max_km": 11913.25,
+    "max_name": "STARLINK-38367",
+    "max_norad": 100772,
+    "grades": {
+      "UNUSABLE": 74,
+      "DIVERGED": 844,
+      "WATCH": 3551,
+      "TRUST": 6688
+    }
+  },
+  "starlink": {
+    "n": 11156,
+    "p50_km": 3.237,
+    "p90_km": 18.963,
+    "p99_km": 77.066,
+    "max_km": 11913.25,
+    "max_name": "STARLINK-38367",
+    "max_norad": 100772,
+    "grades": {
+      "UNUSABLE": 74,
+      "DIVERGED": 844,
+      "WATCH": 3551,
+      "TRUST": 6687
+    }
+  },
+  "starlink_dtc": {
+    "n": 636,
+    "p50_km": 11.582,
+    "p90_km": 59.742,
+    "p99_km": 236.096,
+    "max_km": 375.385,
+    "max_name": "STARLINK-11438 [DTC]",
+    "max_norad": 62888,
+    "grades": {
+      "UNUSABLE": 27,
+      "DIVERGED": 280,
+      "WATCH": 100,
+      "TRUST": 229
+    }
+  },
+  "six_digit": {
+    "n": 605,
+    "p50_km": 15.251,
+    "p90_km": 63.996,
+    "p99_km": 173.292,
+    "max_km": 11913.25,
+    "max_name": "STARLINK-38367",
+    "max_norad": 100772,
+    "grades": {
+      "UNUSABLE": 22,
+      "DIVERGED": 150,
+      "WATCH": 375,
+      "TRUST": 58
+    }
+  },
+  "station": {
+    "n": 1,
+    "p50_km": 0.719,
+    "p90_km": 0.719,
+    "p99_km": 0.719,
+    "max_km": 0.719,
+    "max_name": "ISS (ZARYA)",
+    "max_norad": 25544,
+    "grades": {
+      "TRUST": 1
+    }
+  },
+  "n_diverged_or_unusable": 918,
+  "n_stale": 0,
+  "n_dtc_bad": 307,
+  "envelope_inliers_err_lt_25km": {
+    "0–3h": {
+      "n_inliers": 1119,
+      "p50_km": 0.993,
+      "p90_km": 3.651
+    },
+    "3–12h": {
+      "n_inliers": 4291,
+      "p50_km": 1.927,
+      "p90_km": 6.471
+    },
+    "12–24h": {
+      "n_inliers": 4292,
+      "p50_km": 6.614,
+      "p90_km": 16.581
+    },
+    "1–2d": {
+      "n_inliers": 640,
+      "p50_km": 13.704,
+      "p90_km": 22.21
+    },
+    "2–4d": {
+      "n_inliers": 0,
+      "p50_km": null,
+      "p90_km": null
+    },
+    "4–10d": {
+      "n_inliers": 0,
+      "p50_km": null,
+      "p90_km": null
+    },
+    "10d+": {
+      "n_inliers": 0,
+      "p50_km": null,
+      "p90_km": null
+    },
+    "GP newer": {
+      "n_inliers": 0,
+      "p50_km": null,
+      "p90_km": null
+    }
+  },
+  "n_ref_poor_fit": 22,
+  "motion_thrust_like": {
+    "definition": "change of SGP4 mean semi-major axis between GP and SupGP epochs: raised (> +0.30 km) or lowered faster than drag; heuristic, not a maneuver assertion",
+    "starlink": {
+      "consistent": 10688,
+      "lowered_faster_than_drag": 194,
+      "raised": 274
+    },
+    "starlink_diverged_or_unusable": {
+      "consistent": 722,
+      "lowered_faster_than_drag": 35,
+      "raised": 161
+    }
+  },
+  "worst20": [
+    {
+      "norad": 100772,
+      "name": "STARLINK-38367",
+      "grade": "UNUSABLE",
+      "err_km": 11913.2499,
+      "age_days": 3.436,
+      "dtc": false,
+      "six_digit": true,
+      "timing_s": 1898.6
+    },
+    {
+      "norad": 48554,
+      "name": "STARLINK-2139",
+      "grade": "UNUSABLE",
+      "err_km": 9485.4565,
+      "age_days": 22.2991,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 1395.7
+    },
+    {
+      "norad": 48583,
+      "name": "STARLINK-2237",
+      "grade": "UNUSABLE",
+      "err_km": 7480.6153,
+      "age_days": 6.7732,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 1031.5
+    },
+    {
+      "norad": 100110,
+      "name": "STARLINK-38101",
+      "grade": "UNUSABLE",
+      "err_km": 2102.4235,
+      "age_days": 1.3797,
+      "dtc": false,
+      "six_digit": true,
+      "timing_s": 275.5
+    },
+    {
+      "norad": 57847,
+      "name": "STARLINK-30416",
+      "grade": "UNUSABLE",
+      "err_km": 2045.5469,
+      "age_days": 0.1419,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 268.8
+    },
+    {
+      "norad": 53773,
+      "name": "STARLINK-4718",
+      "grade": "UNUSABLE",
+      "err_km": 1480.9577,
+      "age_days": 0.1904,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 194.3
+    },
+    {
+      "norad": 66235,
+      "name": "STARLINK-35541",
+      "grade": "UNUSABLE",
+      "err_km": 910.7118,
+      "age_days": 1.3866,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 119.3
+    },
+    {
+      "norad": 100111,
+      "name": "STARLINK-38115",
+      "grade": "UNUSABLE",
+      "err_km": 885.644,
+      "age_days": 0.8358,
+      "dtc": false,
+      "six_digit": true,
+      "timing_s": 115.3
+    },
+    {
+      "norad": 62759,
+      "name": "STARLINK-33589",
+      "grade": "UNUSABLE",
+      "err_km": 883.7391,
+      "age_days": 1.2066,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 115.8
+    },
+    {
+      "norad": 69684,
+      "name": "STARLINK-37951",
+      "grade": "UNUSABLE",
+      "err_km": 852.3344,
+      "age_days": 0.9124,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 111.8
+    },
+    {
+      "norad": 55963,
+      "name": "STARLINK-5924",
+      "grade": "UNUSABLE",
+      "err_km": 708.3197,
+      "age_days": 0.6014,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 92.9
+    },
+    {
+      "norad": 100102,
+      "name": "STARLINK-37740",
+      "grade": "UNUSABLE",
+      "err_km": 651.9439,
+      "age_days": 0.8896,
+      "dtc": false,
+      "six_digit": true,
+      "timing_s": 84.9
+    },
+    {
+      "norad": 51744,
+      "name": "STARLINK-3452",
+      "grade": "UNUSABLE",
+      "err_km": 548.1695,
+      "age_days": 0.2425,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 72.0
+    },
+    {
+      "norad": 100121,
+      "name": "STARLINK-38160",
+      "grade": "UNUSABLE",
+      "err_km": 523.2238,
+      "age_days": 0.6248,
+      "dtc": false,
+      "six_digit": true,
+      "timing_s": 68.2
+    },
+    {
+      "norad": 66239,
+      "name": "STARLINK-35554",
+      "grade": "UNUSABLE",
+      "err_km": 448.5306,
+      "age_days": 0.3722,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 58.8
+    },
+    {
+      "norad": 62888,
+      "name": "STARLINK-11438 [DTC]",
+      "grade": "UNUSABLE",
+      "err_km": 375.3853,
+      "age_days": 0.0656,
+      "dtc": true,
+      "six_digit": false,
+      "timing_s": 48.8
+    },
+    {
+      "norad": 61518,
+      "name": "STARLINK-32172",
+      "grade": "UNUSABLE",
+      "err_km": 331.1841,
+      "age_days": 0.1855,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 43.4
+    },
+    {
+      "norad": 64420,
+      "name": "STARLINK-34503",
+      "grade": "UNUSABLE",
+      "err_km": 331.0942,
+      "age_days": 0.2812,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 43.4
+    },
+    {
+      "norad": 64594,
+      "name": "STARLINK-34280",
+      "grade": "UNUSABLE",
+      "err_km": 317.4809,
+      "age_days": 0.1595,
+      "dtc": false,
+      "six_digit": false,
+      "timing_s": 41.6
+    },
+    {
+      "norad": 63009,
+      "name": "STARLINK-11586 [DTC]",
+      "grade": "UNUSABLE",
+      "err_km": 315.0783,
+      "age_days": 1.519,
+      "dtc": true,
+      "six_digit": false,
+      "timing_s": 40.9
+    }
+  ],
+  "credit": "Orbital data: CelesTrak GP and Supplemental GP (celestrak.org). Decayed-object filter: CelesTrak SATCAT (celestrak.org/pub/satcat.csv). Starlink operator ephemerides originate from SpaceX's public repository and are fitted to SGP4 by CelesTrak. This project is independent and unaffiliated with SpaceX, NASA, CelesTrak, or any employer.",
+  "disclaimer": "Not for operational collision avoidance. No covariance, no collision probability, no maneuver assertion. Personal research using only public data."
+}

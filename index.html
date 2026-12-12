@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ja" data-mode="explore">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenSatTrust — 公開の軌道は、運用者の軌道とどこまで一致する？</title>
+<meta name="description" content="公開されている衛星の軌道は、運用者の軌道とどこまで一致している？ Starlink 11,181機とISSについて、公開データと運用者の軌道を毎日突き合わせる独立プロジェクトの試作。">
+<meta name="theme-color" content="#05070c">
+<meta name="robots" content="index,follow"><!-- OST:ROBOTS (publish build switches this to index,follow) -->
+<link rel="canonical" href="https://daiki-fukuda-space.github.io/opensattrust/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpenSatTrust">
+<meta property="og:title" content="OpenSatTrust — 公開の軌道は、運用者の軌道とどこまで一致する？ / How closely do public orbits agree with operator orbits?">
+<meta property="og:description" content="公開されている衛星の軌道を、運用者の軌道と毎日突き合わせる独立プロジェクト。衝突確率ではありません。 An independent daily check of public satellite orbits against operator orbits. Not a collision probability.">
+<meta property="og:url" content="https://daiki-fukuda-space.github.io/opensattrust/">
+<meta property="og:image" content="https://daiki-fukuda-space.github.io/opensattrust/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A dark globe surrounded by satellites colored by trust class, with the title OpenSatTrust">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpenSatTrust — How closely do public orbits agree with operator orbits?">
+<meta name="twitter:description" content="An independent daily check of public satellite orbits against operator orbits. Not a collision probability; not for operational use.">
+<meta name="twitter:image" content="https://daiki-fukuda-space.github.io/opensattrust/assets/og.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/ShipporiMinchoB1-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main"><span class="ja">本文へ</span><span class="en">Skip to content</span></a>
+
+<!-- ============ TOP BAR ============ -->
+<header class="topbar" role="banner">
+  <a class="brand" href="#top" aria-label="OpenSatTrust">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="7.5" class="bm-planet"/>
+      <ellipse cx="20" cy="20" rx="17" ry="6.2" class="bm-orbit" transform="rotate(-24 20 20)"/>
+      <circle cx="35.2" cy="13.4" r="2.1" class="bm-sat"/>
+      <path d="M4 4h5M4 4v5M36 4h-5M36 4v5M4 36h5M4 36v-5M36 36h-5M36 36v-5" class="bm-corner"/>
+    </svg>
+    <span class="brand-word">OpenSat<b>Trust</b></span>
+    <span class="brand-tag">PROTOTYPE · v0.1</span>
+  </a>
+  <nav class="topnav" aria-label="Sections">
+    <a href="#briefing" class="for-explore"><span class="ja">今日の判定</span><span class="en">Briefing</span></a>
+    <a href="#mission" class="for-explore"><span class="ja">最接近ミッション</span><span class="en">Closest pass</span></a>
+    <a href="#research" class="for-research"><span class="ja">データ</span><span class="en">Data</span></a>
+    <a href="#method" class="for-research"><span class="ja">方法</span><span class="en">Method</span></a>
+  </nav>
+  <div class="switches">
+    <div class="seg" role="group" aria-label="Mode / モード">
+      <button type="button" data-set-mode="explore" aria-pressed="true"><span class="ja">探検</span><span class="en">Explore</span></button>
+      <button type="button" data-set-mode="research" aria-pressed="false"><span class="ja">研究者</span><span class="en">Research</span></button>
+    </div>
+    <div class="seg seg-lang" role="group" aria-label="Language / 言語">
+      <button type="button" data-set-lang="ja" aria-pressed="true" lang="ja">日本語</button>
+      <button type="button" data-set-lang="en" aria-pressed="false" lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<!-- ============ HERO / GLOBE ============ -->
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <div class="globe-wrap" id="globeWrap">
+    <canvas id="globe" aria-label="3D globe of satellites colored by trust class"></canvas>
+    <div class="reticle" id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="ret-label" id="retLabel"></span></div>
+    <div class="ca-marker" id="caMarker" aria-hidden="true"></div>
+  </div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div class="hero-copy">
+    <p class="kicker mono"><span class="blink" aria-hidden="true"></span><span class="ja">公開軌道と運用者軌道の一致度 · スナップショット</span><span class="en">Public–operator orbit agreement · snapshot</span> <span data-v="snap_jst"></span></p>
+    <h1 id="hero-title">
+      <span class="ja">公開の軌道は、<br>どこまで<em>一致</em>する？</span>
+      <span class="en">How closely do<br>public orbits <em>agree</em>?</span>
+    </h1>
+    <p class="lede hero-sub ja"><b>公開の軌道と、運用者自身の軌道。2つはどこまで一致している？</b>（運用者の軌道も“正解”ではなく、ひとつのモデルです）</p>
+    <p class="lede hero-sub en"><b>Public orbits vs the operators’ own: how far apart are they?</b> (The operator orbit is a model too, not ground truth.)</p>
+    <p class="lede ja">いま地球のまわりには、この地図だけで <b data-v="n_objects"></b> 個の物体が回っています。そのうち Starlink <b data-v="n_starlink"></b> 機とISSについて、誰でも使える<strong>公開の軌道</strong>と、運用者自身が出している<strong>軌道</strong>を、1機ずつ突き合わせました。</p>
+    <p class="lede en">This map alone tracks <b data-v="n_objects"></b> objects. For <b data-v="n_starlink"></b> Starlink satellites and the ISS, we checked the <strong>public orbit</strong> anyone can download against the <strong>orbit published by the operator</strong>, one by one.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#briefing"><span class="ja">今日の判定を見る</span><span class="en">See today’s verdict</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg></a>
+      <button class="btn btn-ghost" type="button" data-set-mode="research"><span class="ja">研究者モード</span><span class="en">Research mode</span></button>
+    </div>
+    <p class="hint mono" id="hint"><span class="hint-dot" aria-hidden="true"></span><span class="ja"><span class="only-fine">光の点にカーソルを合わせると、その衛星の「一致カード」が出ます</span><span class="only-coarse">光の点をタップすると、その衛星の「一致カード」が出ます</span></span><span class="en"><span class="only-fine">Hover any dot to read its agreement card</span><span class="only-coarse">Tap any dot to read its agreement card</span></span></p>
+  </div>
+
+  <!-- HUD: clock & warp -->
+  <div class="hud hud-clock" aria-label="Simulation time">
+    <div class="hud-row"><span class="hud-k">SIM · JST</span><span class="hud-v mono" id="clockJst">—</span></div>
+    <div class="hud-row"><span class="hud-k">UTC</span><span class="hud-v mono dim" id="clockUtc">—</span></div>
+    <div class="warp" role="group" aria-label="Time speed">
+      <button type="button" data-warp="0" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 2v8M8.5 2v8"/></svg></button>
+      <button type="button" data-warp="1">×1</button>
+      <button type="button" data-warp="60" aria-pressed="true">×60</button>
+      <button type="button" data-warp="600">×600</button>
+      <button type="button" data-now title="Now"><span class="ja">現在</span><span class="en">Now</span></button>
+    </div>
+    <div class="hud-note mono" id="simNote"></div>
+  </div>
+
+  <!-- HUD: legend / filters -->
+  <div class="hud hud-legend" aria-label="Trust classes">
+    <div class="hud-title mono"><span class="ja">一致ランク（地図上の全物体・ISS含む）· クリックで絞り込み</span><span class="en">Agreement class (all objects on the map, incl. ISS) · click to filter</span></div>
+    <ul id="legend"></ul>
+    <form class="finder" id="finder" role="search" autocomplete="off">
+      <label for="findInput" class="sr"><span class="ja">衛星を探す</span><span class="en">Find a satellite</span></label>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>
+      <input id="findInput" list="findList" placeholder="STARLINK-… / NORAD" spellcheck="false">
+      <datalist id="findList"></datalist>
+    </form>
+  </div>
+
+  <!-- HUD: trust card -->
+  <aside class="card" id="card" aria-live="polite" hidden>
+    <button class="card-x" type="button" id="cardClose" aria-label="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+    <div class="card-head">
+      <div class="card-id mono" id="cId"></div>
+      <div class="card-name" id="cName"></div>
+      <div class="badge" id="cBadge"></div>
+    </div>
+    <div class="card-body" id="cBody"></div>
+  </aside>
+
+  <div class="hero-foot mono">
+    <span class="ja">衝突確率ではありません · 実際の運用には使えません · 公開データだけを使った独立プロジェクトです</span>
+    <span class="en">Not a collision probability · Not for operational use · An independent project using public data only</span>
+  </div>
+  <button class="back-btn" id="backBtn" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><span class="ja">全体に戻る</span><span class="en">Back to overview</span></button>
+  <button class="touch-toggle" id="touchToggle" type="button" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg><span class="ja">地球を回す</span><span class="en">Rotate globe</span></button>
+</section>
+
+<!-- ============ EXPLORE LAYER ============ -->
+<div class="layer layer-explore">
+
+<section class="sec" id="briefing" aria-labelledby="b-title">
+  <header class="sec-head">
+    <p class="sec-no mono">§01 · BRIEFING</p>
+    <h2 id="b-title"><span class="ja">今日の判定</span><span class="en">Today’s verdict</span></h2>
+    <p class="sec-sub ja">Starlink <span data-v="n_starlink"></span> 機の「公開の軌道」が、運用者の軌道からどれだけ離れていたか。</p>
+    <p class="sec-sub en">How far the public orbit of each of <span data-v="n_starlink"></span> Starlink satellites sat from the operator’s own orbit.</p>
+  </header>
+
+  <div class="stats">
+    <article class="stat stat-hero" style="--c:var(--trust)">
+      <div class="stat-k mono">TRUST</div>
+      <div class="stat-v"><span data-v="trust_pct"></span><small>%</small></div>
+      <p class="ja">運用者のモデルと一致している機体。<b data-v="trust_n"></b> 機。ずれ5km以下で、データも新しい。<b>「安全」「正確」の保証ではありません。</b></p>
+      <p class="en">Agrees with the operator’s own model: <b data-v="trust_n"></b> satellites within 5 km, with fresh data. <b>Not a guarantee of safety or accuracy.</b></p>
+      <div class="meter" aria-hidden="true"><i style="width:var(--w)" data-w="trust_pct"></i></div>
+    </article>
+    <article class="stat" style="--c:var(--diverged)">
+      <div class="stat-k mono">DIVERGED + UNUSABLE</div>
+      <div class="stat-v"><span data-v="bad_pct"></span><small>%</small></div>
+      <p class="ja"><b data-v="bad_n"></b> 機は地図と本物が大きく離れていた。うち25km以上は <b data-v="ge25_n"></b> 機（<span data-v="ge25_pct"></span>%）。</p>
+      <p class="en"><b data-v="bad_n"></b> satellites were far from where the public map put them; <b data-v="ge25_n"></b> (<span data-v="ge25_pct"></span>%) by 25 km or more.</p>
+      <div class="meter" aria-hidden="true"><i data-w="bad_pct"></i></div>
+    </article>
+    <article class="stat" style="--c:var(--ink)">
+      <div class="stat-k mono">MEDIAN</div>
+      <div class="stat-v"><span data-v="p50"></span><small>km</small></div>
+      <p class="ja">ふつうのずれ。だいたい<span data-v="p50_an_ja"></span>くらい。</p>
+      <p class="en">The typical miss: <span data-v="p50_an_en"></span>.</p>
+    </article>
+    <article class="stat" style="--c:var(--watch)">
+      <div class="stat-k mono">90TH PERCENTILE</div>
+      <div class="stat-v"><span data-v="p90"></span><small>km</small></div>
+      <p class="ja">10機に1機は、これ以上ずれていた。</p>
+      <p class="en">One in ten was off by more than this.</p>
+    </article>
+    <article class="stat" style="--c:var(--trust)">
+      <div class="stat-k mono">ISS</div>
+      <div class="stat-v"><span data-v="iss"></span><small>km</small></div>
+      <p class="ja">国際宇宙ステーションは優等生。NASAの軌道とほぼ一致。</p>
+      <p class="en">The International Space Station is the model student: almost on top of NASA’s orbit.</p>
+    </article>
+  </div>
+
+  <div class="hist" id="histStrip" hidden>
+    <div class="hist-head mono"><span class="ja">毎日の記録 · TRUST % / 大きくずれ＋使えない %</span><span class="en">Daily record · TRUST % / diverged + unusable %</span></div>
+    <div class="hist-rows" id="histRows"></div>
+    <p class="fine ja">1日だけの数字で決めつけないために、毎日同じ方法で測り続けています。</p>
+    <p class="fine en">Measured the same way every day, so no single day’s number is over-read.</p>
+  </div>
+
+  <div class="ranks" id="ranks">
+    <h3 class="mini-title mono"><span class="ja">一致ランクの決まり方</span><span class="en">How the agreement classes work</span></h3>
+    <ol class="rank-list" id="rankList"></ol>
+    <p class="fine ja">比べる相手（基準）は実際に測った位置ではなく、運用者（StarlinkはSpaceX、ISSはNASA）が公開し、CelesTrakがSGP4用に直した軌道です。つまりここで測っているのは「真実とのずれ」ではなく「公開データと運用者データの食い違い」です。大きな食い違いの多くは、公開データが古いまま（ずれ方は軌道の向きに沿った遅れ・進み）で、軌道変更らしい動きを伴うのは一部です。ただし原因は断定しません。</p>
+    <p class="fine en">The reference is not a measured position. It is the operator-published orbit (SpaceX for Starlink, NASA for the ISS), fitted to SGP4 by CelesTrak. So what we measure is not “error against truth” but <b>disagreement between the public and the operator orbit</b>. Most large disagreements come with ageing public data (an along-track lead or lag); only a minority look maneuver-like. We do not assert causes.</p>
+  </div>
+</section>
+
+<section class="sec sec-lost" id="lost" aria-labelledby="l-title">
+  <div class="lost-grid">
+    <div>
+      <p class="sec-no mono">§02 · FARTHEST FROM THE MAP</p>
+      <h2 id="l-title"><span class="ja">いちばんの迷子</span><span class="en">The most lost satellite</span></h2>
+      <p class="big-name mono" data-v="max_name"></p>
+      <div class="lost-num"><span data-v="max_km"></span><small>km</small></div>
+      <p class="ja">公開の地図が示す場所と、運用者の軌道の差。だいたい<b data-v="max_an_ja"></b>です。通過時刻に直すと、公開データのほうが約<b data-v="max_min"></b>分ずれた時刻に衛星が来ると予測していました。公開データは <span data-v="max_age"></span> 日前のものでした。</p>
+      <p class="en">The gap between where the public map put it and the operator’s orbit: <b data-v="max_an_en"></b>. In timing, the public data predicted it about <b data-v="max_min"></b> minutes off. The public data was <span data-v="max_age"></span> days old.</p>
+      <button class="btn btn-ghost" type="button" data-focus="max"><span class="ja">地球儀でこの衛星を探す</span><span class="en">Find it on the globe</span></button>
+    </div>
+    <figure class="lost-fig">
+      <svg viewBox="0 0 520 300" id="lostSvg" role="img" aria-label="Tokyo to New York scale">
+        <defs>
+          <linearGradient id="arcG" x1="0" x2="1"><stop offset="0" stop-color="#ffb547"/><stop offset="1" stop-color="#ff4f6d"/></linearGradient>
+        </defs>
+        <g class="lf-grid"></g>
+        <path class="lf-arc" d="M70 220 C 170 30, 360 30, 450 200" fill="none" stroke="url(#arcG)" stroke-width="1.6" stroke-dasharray="4 6"/>
+        <circle cx="70" cy="220" r="5" class="lf-pt"/><circle cx="450" cy="200" r="5" class="lf-pt lf-pt2"/>
+        <text x="70" y="250" class="lf-t" text-anchor="middle" id="lostFrom">TOKYO</text>
+        <text x="450" y="230" class="lf-t" text-anchor="middle" id="lostTo"></text>
+        <text x="260" y="70" class="lf-t lf-km" text-anchor="middle" id="lostKm"></text>
+      </svg>
+      <figcaption class="mono fine"><span class="ja">距離の比喩はおおよそです</span><span class="en">Distance analogy is approximate</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec sec-mission" id="mission" aria-labelledby="m-title">
+  <header class="sec-head">
+    <p class="sec-no mono">§03 · MISSION LOG</p>
+    <h2 id="m-title"><span class="ja">最接近ミッション</span><span class="en">The closest pass</span></h2>
+    <p class="sec-sub ja">公開データで計算した、これから24時間でいちばん近いすれ違い。</p>
+    <p class="sec-sub en">The closest pass in the 24-hour window, computed from public data alone.</p>
+  </header>
+  <div class="mission-grid">
+    <ol class="log" id="log">
+      <li class="log-step">
+        <span class="log-t mono">T−0 · <span data-v="ca_jst"></span> JST</span>
+        <h3><span class="nw" data-v="ca_a"></span> <span class="x">×</span> <span class="nw" data-v="ca_b"></span></h3>
+        <p class="ja">Starlinkの1機と、<span data-v="ca_b_desc_ja"></span>が、同じ空ですれ違います。</p>
+        <p class="en">A Starlink satellite meets <span data-v="ca_b_desc_en"></span>.</p>
+      </li>
+      <li class="log-step">
+        <span class="log-t mono">COMPUTED MISS</span>
+        <h3><span data-v="ca_miss"></span> km</h3>
+        <p class="ja">公開データで計算した最接近距離。だいたい<span data-v="ca_an_ja"></span>くらい。相対速度は秒速 <span data-v="ca_speed"></span> km です。</p>
+        <p class="en">The computed closest distance: <span data-v="ca_an_en"></span>. They pass at <span data-v="ca_speed"></span> km per second relative to each other.</p>
+      </li>
+      <li class="log-step">
+        <span class="log-t mono">ERROR ENVELOPE</span>
+        <h3><span data-v="ca_env"></span> km</h3>
+        <p class="ja">でも、公開データ自体のずれの目安は、2機合わせて約 <span data-v="ca_env"></span> km（<span data-v="ca_a"></span>: <span data-v="ca_aenv"></span> km は実測、<span data-v="ca_b"></span>: <span data-v="ca_benv"></span> km はStarlinkの傾向からの推定）。すれ違い距離の約 <span data-v="ca_ratio"></span> 倍です。</p>
+        <p class="en">But the public data’s own error is about <span data-v="ca_env"></span> km for the two together (<span data-v="ca_a"></span>: <span data-v="ca_aenv"></span> km measured; <span data-v="ca_b"></span>: <span data-v="ca_benv"></span> km estimated from Starlink behavior). That is about <span data-v="ca_ratio"></span>× the computed miss.</p>
+      </li>
+      <li class="log-step log-verdict">
+        <div data-if="within">
+        <span class="log-t mono">VERDICT · WITHIN ENVELOPE</span>
+        <h3><span class="ja">公開データだけでは、分からない。</span><span class="en">Public data alone can’t tell.</span></h3>
+        <p class="ja">本当はもっと近いかもしれないし、ずっと遠いかもしれない。公開データだけでは、どちらとも言えません。これは衝突確率ではありません。</p>
+        <p class="en">They may be closer, or much farther apart. Public data alone cannot tell which. This is not a collision probability.</p>
+        </div>
+        <div data-if="outside" hidden>
+        <span class="log-t mono">VERDICT · OUTSIDE ENVELOPE</span>
+        <h3><span class="ja">ずれの目安よりは離れている。でも「安全」ではない。</span><span class="en">Farther than the error envelope. Still not “safe”.</span></h3>
+        <p class="ja">公開データ上は、ずれの目安より遠くを通ります。ただしこれは衝突確率ではなく、安全を保証するものでもありません。</p>
+        <p class="en">On public data, the pass is wider than the error envelope. This is not a collision probability and not a safety claim.</p>
+        </div>
+        <button class="btn btn-primary" type="button" id="jumpCA"><span class="ja">3Dでその瞬間へ</span><span class="en">Jump to that moment in 3D</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button>
+      </li>
+    </ol>
+    <figure class="scope">
+      <canvas id="scope" aria-label="Scope: computed miss inside the error envelope"></canvas>
+      <div class="scope-hud mono">
+        <span class="sh-tl">SCOPE · <span id="scopeScale"></span></span>
+        <span class="sh-tr" id="scopeMode"></span>
+        <span class="sh-bl"><i class="sw sw-env"></i><span class="ja">ずれの目安（合計）</span><span class="en">Error envelope (sum)</span></span>
+        <span class="sh-br"><i class="sw sw-miss"></i><span class="ja">計算上の最接近</span><span class="en">Computed miss</span></span>
+      </div>
+      <figcaption class="fine mono"><span class="ja">円の大きさ＝公開データのずれの目安。中心の2点の間隔＝計算上のすれ違い距離。縮尺は正確です（右下の拡大図の進行方向だけは模式的）。</span><span class="en">Circle = public-data error envelope. Gap between the two center dots = computed miss. Drawn to scale (motion directions in the inset are schematic).</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec sec-field" id="field" aria-labelledby="f-title">
+  <header class="sec-head">
+    <p class="sec-no mono">§04 · 24-HOUR SCREEN</p>
+    <h2 id="f-title"><span class="ja"><span data-v="ap25"></span> 組が「25km以内」</span><span class="en"><span data-v="ap25"></span> pairs within 25 km</span></h2>
+    <p class="sec-sub ja">Starlink と、同じ高さを飛ぶ <span data-v="n_other_alt"></span> 個のほかの物体。24時間で25km未満まで近づく組（Starlink 1機×相手1個）を、1組1点で並べました。数は「組の数」で、危険な接近の数ではありません。この距離では、ランダムに飛び交うだけでもこれだけの組ができます（25 km 未満の組数は 10 km 未満のおよそ (25/10)² 倍）。</p>
+    <p class="sec-sub en">Starlink versus <span data-v="n_other_alt"></span> other objects at overlapping altitudes. Every (Starlink, other) pair that comes within 25 km in 24 hours, one dot per pair. This is a count of pairs, not of dangerous conjunctions: at this distance, random crossings alone produce this many (pairs under 25 km ≈ (25/10)² × pairs under 10 km).</p>
+  </header>
+  <div class="field-grid">
+    <figure class="dots-fig">
+      <canvas id="dots" role="img" aria-label="Dot field of close approaches"></canvas>
+    </figure>
+    <div class="field-copy">
+      <div class="fc-row"><i class="sw sw-within"></i><div><b class="fc-n" data-v="ap_within"></b><p class="ja"><b>ずれの範囲内。</b>計算上の距離が、公開データのずれより小さい。近いのか遠いのか、公開データでは決められない。</p><p class="en"><b>Within the envelope.</b> The computed distance is smaller than the public data’s own error, so public data can’t decide.</p></div></div>
+      <div class="fc-row"><i class="sw sw-outside"></i><div><b class="fc-n" data-v="ap_outside"></b><p class="ja"><b>ずれの目安より遠い。</b>ただし「安全」という意味ではありません。</p><p class="en"><b>Beyond the envelope.</b> That is not a claim that they are safe.</p></div></div>
+      <ul class="fc-facts mono">
+        <li><span class="ja">10km未満</span><span class="en">Under 10 km</span><b data-v="ap10"></b><span class="ja">（範囲外 <span data-v="ap10_out"></span>）</span><span class="en">(beyond: <span data-v="ap10_out"></span>)</span></li>
+        <li><span class="ja">ISSとの25km未満</span><span class="en">With the ISS, under 25 km</span><b data-v="ap_iss"></b></li>
+        <li><span class="ja">ずれの目安の中央値</span><span class="en">Median envelope</span><b><span data-v="ap_env_p50"></span> km</b></li>
+      </ul>
+      <p class="pull ja">公開データで「25km」と計算されても、その数字は公開軌道と運用者軌道の食い違いの幅の中にあることがほとんどです。</p>
+      <p class="pull en">When public data gives “25 km,” that number usually sits inside the public-vs-operator disagreement envelope.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-why" id="why" aria-labelledby="w-title">
+  <header class="sec-head">
+    <p class="sec-no mono">§05 · WHY IT MATTERS</p>
+    <h2 id="w-title"><span class="ja">なぜ、毎日たしかめるのか</span><span class="en">Why check every day</span></h2>
+  </header>
+  <div class="why-grid">
+    <article class="why"><span class="why-n mono">01</span><h3><span class="ja">研究者と天文学者へ</span><span class="en">For researchers and astronomers</span></h3><p class="ja">公開データをそのまま使う観測や研究は多い。どの衛星がどれだけずれやすいか、毎日わかれば精度が上がる。</p><p class="en">Many observations rely on public orbits as-is. Knowing which ones drift, and by how much, every day, sharpens the work.</p></article>
+    <article class="why"><span class="why-n mono">02</span><h3><span class="ja">小さな衛星チームへ</span><span class="en">For small satellite teams</span></h3><p class="ja">高価な追跡サービスがなくても、「この接近は公開データでは判断できない。運用者に確認しよう」と分かる。</p><p class="en">Without paid tracking, a team can still see: “public data can’t decide this one, so ask the operator.”</p></article>
+    <article class="why"><span class="why-n mono">03</span><h3><span class="ja">空を見上げるすべての人へ</span><span class="en">For everyone who looks up</span></h3><p class="ja">衛星が急に増えるいま、「公開の地図は運用者の軌道とどこまで一致するか」を数字で見せる。議論の土台になる。</p><p class="en">As satellites multiply, this puts a number on how closely the public map matches the operators' orbits: a shared footing for the debate.</p></article>
+  </div>
+  <div class="honest">
+    <h3 class="mono"><span class="ja">正直に言うと</span><span class="en">To be honest</span></h3>
+    <ul>
+      <li class="ja">これは<b>衝突確率ではありません</b>。実際の衝突回避や運用には使えません。</li><li class="en">This is <b>not a collision probability</b> and must not be used for collision avoidance or any operation.</li>
+      <li class="ja">基準（運用者の軌道）も公開されたモデルで、実測の位置ではありません。</li><li class="en">The reference (operator orbit) is also a published model, not a measured position.</li>
+      <li class="ja">いま見えているのは今日のスナップショットで、記録はまだ <b data-v="hist_n">–</b> 日分です。傾向は毎日の記録で確かめている途中です。</li><li class="en">This is today’s snapshot; the daily record covers only <b data-v="hist_n">–</b> day(s) so far, and the trend is still being checked.</li>
+      <li class="ja">公開データだけを使った独立プロジェクトで、SpaceX・NASA・CelesTrakを代表するものではありません。</li><li class="en">An independent project using public data only; it does not represent SpaceX, NASA or CelesTrak.</li>
+    </ul>
+  </div>
+  <div class="to-research">
+    <p class="ja">数字の出どころ、定義、限界、生データまで確かめたい方へ。</p>
+    <p class="en">Want the definitions, limits and raw data behind every number?</p>
+    <button class="btn btn-primary" type="button" data-set-mode="research"><span class="ja">研究者モードに切り替える</span><span class="en">Switch to research mode</span></button>
+  </div>
+</section>
+</div>
+
+<!-- ============ RESEARCH LAYER ============ -->
+<div class="layer layer-research" id="research">
+  <section class="sec rs" aria-labelledby="r-title">
+    <header class="sec-head">
+      <p class="sec-no mono">R · RESEARCH MODE</p>
+      <h2 id="r-title"><span class="ja">データと方法</span><span class="en">Data and method</span></h2>
+      <p class="sec-sub mono" id="rMeta"></p>
+    </header>
+
+    <div class="r-block premise">
+      <p class="ja"><b>前提：</b>基準（SupGP）は運用者自身の軌道モデルで、真値ではありません。本サイトの「ずれ」はすべて<b>公開GPと運用者SupGPの食い違い</b>です。方法・しきい値の根拠・感度分析・検証は <a href="https://github.com/daiki-fukuda-space/opensattrust/blob/main/METHODOLOGY.md">METHODOLOGY.md</a>。</p>
+      <p class="en"><b>Premise:</b> the reference (SupGP) is the operator's own orbit model, not ground truth. Every “error” on this site is the <b>disagreement between public GP and operator SupGP</b>. Method, threshold rationale, sensitivity analysis and verification: <a href="https://github.com/daiki-fukuda-space/opensattrust/blob/main/METHODOLOGY.md">METHODOLOGY.md</a>.</p>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R1</span> <span class="ja">グループ別の要約（GP→SupGPエポックでの3次元距離）</span><span class="en">Summary by group (3-D distance at SupGP epoch)</span></h3>
+      <div class="tbl-wrap"><table class="tbl" id="tGroups"></table></div>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R2</span> <span class="ja">判定の定義と内訳（Starlink）</span><span class="en">Class definitions and counts (Starlink)</span></h3>
+      <div class="tbl-wrap"><table class="tbl" id="tGrades"></table></div>
+      <p class="fine ja">優先順：UNUSABLE ＞ DIVERGED ＞ STALE ＞ TRUST ＞ WATCH。「その年代のふつう」は、誤差25km未満の機体から求めた同じ古さの区分の中央値。</p>
+      <p class="fine en">Priority: UNUSABLE &gt; DIVERGED &gt; STALE &gt; TRUST &gt; WATCH. “Typical for its age” is the inlier (error &lt; 25 km) median of the same age bin.</p>
+      <p class="fine ja"><b>TRUST の意味：</b>公開データが運用者自身のモデルと一致している、というだけです。安全や正確さの保証ではありません（運用者のモデルも予測であり、測った位置ではありません）。</p>
+      <p class="fine en"><b>What TRUST means:</b> the public data agrees with the operator’s own model. It is not a guarantee of safety or accuracy (the operator model is itself a prediction, not a measured position).</p>
+    </div>
+
+    <div class="r-block r-two">
+      <div>
+        <h3 class="r-h"><span class="mono">R3</span> <span class="ja">誤差の分布（対数、判定別に積み上げ）</span><span class="en">Error distribution (log, stacked by class)</span></h3>
+        <canvas class="chart" id="cHist" role="img" aria-label="Histogram of errors"></canvas>
+      </div>
+      <div>
+        <h3 class="r-h"><span class="mono">R4</span> <span class="ja">公開データの古さ × 誤差</span><span class="en">Age of public GP × error</span></h3>
+        <canvas class="chart" id="cScatter" role="img" aria-label="Scatter of error against age"></canvas>
+      </div>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R5</span> <span class="ja">古さ別の誤差の目安（包絡線、誤差25km未満の機体のみ）</span><span class="en">Error envelope by age (inliers, error &lt; 25 km)</span></h3>
+      <div class="tbl-wrap"><table class="tbl" id="tEnv"></table></div>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R6</span> <span class="ja">接近スクリーニング（第2段階）</span><span class="en">Close-approach screen (stage 2)</span></h3>
+      <div class="tbl-wrap"><table class="tbl" id="tAppr"></table></div>
+      <dl class="kv mono" id="kvAppr"></dl>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R7</span> <span class="ja">25km未満で近い25組</span><span class="en">25 closest pairs under 25 km</span></h3>
+      <div class="tbl-wrap"><table class="tbl tbl-click" id="tClose"></table></div>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R8</span> <span class="ja">誤差の大きい20機</span><span class="en">20 largest deviations</span></h3>
+      <div class="tbl-wrap"><table class="tbl tbl-click" id="tWorst"></table></div>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R0</span> <span class="ja">日ごとの記録</span><span class="en">Daily record</span></h3>
+      <div class="tbl-wrap"><table class="tbl" id="tHist"></table></div>
+      <p class="ja">各日の行は、その日に最初に記録した値をそのまま残します。あとで手法を直しても過去の行は書き換えないため、最新日の行が上の最新の値とわずかに違うことがあります。</p><p class="en">Each day’s row keeps the values first recorded that day. Later method changes never rewrite past rows, so the latest row can differ slightly from the current figures above.</p>
+    </div>
+
+    <div class="r-block" id="method">
+      <h3 class="r-h"><span class="mono">R9</span> <span class="ja">方法</span><span class="en">Method</span></h3>
+      <div class="pipeline mono" aria-label="Pipeline">
+        <div class="pl-node"><b>CelesTrak GP</b><span class="ja">公開軌道（OMM）</span><span class="en">public orbit (OMM)</span></div>
+        <div class="pl-arrow">SGP4 →</div>
+        <div class="pl-node"><b>r(t<sub>sup</sub>)</b><span class="ja">SupGPの時刻へ伝搬</span><span class="en">propagated to SupGP epoch</span></div>
+        <div class="pl-arrow">Δ (TEME) →</div>
+        <div class="pl-node"><b>|Δ|, R/A/C</b><span class="ja">3次元距離と内訳</span><span class="en">3-D distance, split</span></div>
+        <div class="pl-arrow">→</div>
+        <div class="pl-node pl-hl"><b>CLASS</b>TRUST · WATCH · STALE · DIVERGED · UNUSABLE</div>
+      </div>
+      <div class="method-cols">
+        <div>
+          <h4 class="ja">第1段階：一致ランク</h4><h4 class="en">Stage 1: agreement classes</h4>
+          <p class="ja">各機について最新の公開GPを、取得時点ですでに過ぎていた最新の運用者SupGPのエポックまでSGP4で伝搬し、TEME座標の位置を比べます。差を半径（R）・進行方向（A）・軌道面に垂直（C）に分けます。基準はStarlinkがSpaceXの、ISSがNASAの公開エフェメリスをCelesTrakがSGP4にあてはめたもの（SupGP）で、真値ではありません。比べる前に、CelesTrakの衛星台帳（SATCAT）で落下日がある物体は除外します。公開の「運用中」一覧にも落下済みが混ざることがあるためです（<a href="https://github.com/iausathub/satchecker/issues/300">SatChecker #300</a>）。除外した件数は summary の <code>n_objects_excluded_decayed</code> に出ます。台帳が取れない日は除外せず、従来どおり比べます。</p>
+          <p class="en">For each object, the latest public GP is propagated with SGP4 to the epoch of the latest operator SupGP that had already occurred at fetch time; TEME positions are compared and the difference is split into radial (R), along-track (A) and cross-track (C). The reference is the operator ephemeris (SpaceX for Starlink, NASA for the ISS) fitted to SGP4 by CelesTrak (SupGP); it is not ground truth. Before comparison, objects that already have a decay date in the CelesTrak SATCAT are excluded, because a public “active” list can still contain decayed objects (see <a href="https://github.com/iausathub/satchecker/issues/300">SatChecker #300</a>). The count is <code>n_objects_excluded_decayed</code> in the summary. If SATCAT cannot be fetched, the comparison runs unchanged.</p>
+        </div>
+        <div>
+          <h4 class="ja">第2段階：包絡線ラベル</h4><h4 class="en">Stage 2: envelope label</h4>
+          <p class="ja">公開GPだけで24時間を60秒刻みに伝搬し、各区間の直線運動で最接近を見積もり（50km未満を候補）、SGP4で繰り返し精密化します。最接近時刻での各物体の包絡線＝max（実測の誤差, 同じ古さの区分の90パーセンタイル）。実測がない物体はStarlinkの90パーセンタイルを推定値として使います（宇宙ごみには楽観的な可能性）。</p>
+          <p class="en">Public GP only: 24 h on a 60 s grid, linear-motion miss per step (candidates under 50 km), refined by iterating SGP4. Envelope per object at TCA = max(measured deviation, age-bin P90 of inliers). Objects without a measured deviation use the Starlink P90 as an estimate (possibly optimistic for debris).</p>
+          <ul class="defs">
+            <li><b class="mono">WITHIN_ENVELOPE</b> <span class="ja">最接近距離 ＜ env(A)+env(B)。公開データでは判断できない。</span><span class="en">miss &lt; env(A)+env(B): public GP cannot decide.</span></li>
+            <li><b class="mono">OUTSIDE_ENVELOPE</b> <span class="ja">最接近距離 ≥ env(A)+env(B)。安全という意味ではない。</span><span class="en">miss ≥ env(A)+env(B): not a safety claim.</span></li>
+            <li><b class="mono">ENVELOPE_UNKNOWN</b> <span class="ja">包絡線を作れなかった。</span><span class="en">no envelope could be formed.</span></li>
+          </ul>
+          <p class="fine ja"><b>なぜほぼ全件が WITHIN なのか：</b>相手側（デブリなど）は運用者の軌道がなく、誤差の幅を測れません。そのため年齢区分のP90（推定値、1個あたり約20km）を使っており、大半の行（2026-12-02の例では99.3%）がこの推定に頼っています。2つ足すと約40kmになるので、25km未満の組はほぼ必ず「範囲内」になります。つまり「測ったうえで許容内」ではなく「公開データでは判断できない」という意味です。CSVの <code>env_width_estimated</code> が True の行が、推定の幅を使った行です。False は両機に実測誤差があるという意味で、幅は max(実測誤差, P90) なので使った幅が P90 の場合もあります。</p>
+          <p class="fine en"><b>Why almost every pair is WITHIN:</b> the partner (debris etc.) has no operator orbit, so its width cannot be measured; an age-bin P90 estimate (about 20 km each) is used instead, and most rows (99.3% on 2026-12-02) rely on it. Two such widths add up to about 40 km, so nearly every pair under 25 km falls inside. The label means “public data cannot decide”, not “measured and within tolerance”. Rows with <code>env_width_estimated = True</code> in the CSV are the ones using an estimated width. False means both objects have a measured error; since each width is max(measured error, P90), the width used can still be the P90.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R10</span> <span class="ja">限界</span><span class="en">Limitations</span></h3>
+      <ul class="limits">
+        <li class="ja">衝突確率は計算していません。共分散もありません。実際の衝突回避・運用には使えません。</li><li class="en">No collision probability and no covariance. Not for collision avoidance or any operational use.</li>
+        <li class="ja">基準は運用者が公開した軌道をSGP4にあてはめたもので、実測位置ではありません（運用者の予測誤差とSupGPのあてはめ誤差を含みます）。測っているのは食い違いで、どちらが正しいかではありません。</li><li class="en">The reference is an operator-published orbit fitted to SGP4, not a measured position; it carries the operator's own prediction error and the SupGP fit error. We measure disagreement, not which side is right.</li>
+        <li class="ja">しきい値（5・25・100 km など）は経験的な目安です。値を変えたときの影響は METHODOLOGY.md の感度分析にあります。</li><li class="en">Thresholds (5, 25, 100 km, …) are heuristics; the sensitivity analysis is in METHODOLOGY.md.</li>
+        <li class="ja">誤差の幅（包絡線）は共分散を使わない簡易な近似です。25 km 未満の接近の数は「近くを通る組の数」で、危険な接近の数ではありません。</li><li class="en">The envelope is a covariance-free approximation. The count of approaches under 25 km is a count of nearby pairs, not of dangerous conjunctions.</li>
+        <li class="ja">記録が取れなかった日は「欠測」と表示し、補間しません。</li><li class="en">Days without a run are shown as missing and are never interpolated.</li>
+        <li class="ja">大きなずれの原因（軌道変更など）は断定しません。</li><li class="en">We never assert the cause of a large deviation, such as a maneuver.</li>
+        <li class="ja">比較はSupGPのエポック1時点のみ。時間とともに誤差がどう育つかは別の分析です。</li><li class="en">Comparison at a single epoch (the SupGP epoch); error growth over time is a separate analysis.</li>
+        <li class="ja">運用者の軌道がない物体（宇宙ごみなど）の包絡線は、Starlinkの傾向からの推定です。</li><li class="en">For objects without an operator orbit (e.g. debris), the envelope is estimated from Starlink behavior.</li>
+        <li class="ja">接近の相手は、キャッシュにある明るい物体・宇宙ステーション・Cosmos 2251の破片のみ。全カタログではありません。Starlink同士は対象外です。</li><li class="en">Approach partners are limited to cached bright objects, stations and Cosmos 2251 debris, not the full catalog; Starlink–Starlink pairs are excluded.</li>
+        <li class="ja">記録は <span data-v="hist_n">–</span> 日分です（R0）。傾向が安定しているかは、毎日の記録で確認中です。</li><li class="en">The daily record covers <span data-v="hist_n">–</span> day(s) so far (R0); stability is still being checked.</li>
+        <li><span id="fitNote"></span></li>
+      </ul>
+    </div>
+
+    <div class="r-block">
+      <h3 class="r-h"><span class="mono">R11</span> <span class="ja">ダウンロード</span><span class="en">Downloads</span></h3>
+      <div class="dl" id="dl"></div>
+      <p class="fine ja">データ出典：CelesTrak GP と Supplemental GP（celestrak.org）。Starlinkの運用者エフェメリスはSpaceXの公開リポジトリ由来で、CelesTrakがSGP4にあてはめたもの。利用時はCelesTrakをクレジットしてください。</p>
+      <p class="fine en">Orbital data: CelesTrak GP and Supplemental GP (celestrak.org). Starlink operator ephemerides originate from SpaceX’s public repository and are fitted to SGP4 by CelesTrak. Please credit CelesTrak.</p>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="foot">
+  <div class="foot-grid">
+    <div>
+      <p class="brand-word">OpenSat<b>Trust</b></p>
+      <p class="ja">公開データだけを使った独立プロジェクトの試作です。SpaceX、NASA、CelesTrak、その他いかなる組織とも関係がなく、これらを代表しません。</p>
+      <p class="en">A prototype of an independent project using public data only. Not affiliated with, and does not represent, SpaceX, NASA, CelesTrak or any other organization.</p>
+    </div>
+    <div class="foot-warn">
+      <p class="mono">NOT A COLLISION PROBABILITY · NOT FOR OPERATIONAL USE</p>
+      <p class="ja">衝突確率ではありません。実際の運用・衝突回避の判断には使わないでください。</p>
+      <p class="en">Do not use for collision avoidance or any operational decision.</p>
+    </div>
+    <div class="mono fine">
+      <p class="foot-links"><a href="https://celestrak.org" rel="noopener">CelesTrak</a> · <a href="data/summary.json">summary.json</a> · <a href="data/trust_latest.csv">trust_latest.csv</a><!-- OST:REPO --> · <a href="https://github.com/daiki-fukuda-space/opensattrust" rel="noopener"><span class="ja">ソースコード</span><span class="en">Source code</span></a><!-- /OST:REPO --></p>
+      <div id="footMeta"></div>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/data-core.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
