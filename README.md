@@ -147,4 +147,16 @@ Tests (no network): `pip install -r requirements-dev.txt && python -m pytest tes
 ### Contributing
 Issues and pull requests are welcome — especially method reviews, independent re-computations, and corrections. Please read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-*Acknowledgement: orbital data courtesy of CelesTrak (celestrak.org), maintained by Dr. T.S. Kelso. Operator ephemerides are distributed by CelesTrak as Supplemental GP. If you use CelesTrak data heavily, please consider supporting it.*
+### Acknowledgements: how we build on others' work
+
+OpenSatTrust stands on work that other people have shared freely for years. It was built by a non-specialist, with the help of AI tools, and it exists because of their work. Thank you, sincerely.
+
+- **CelesTrak**, maintained by Dr. T.S. Kelso, for the public GP, Supplemental GP (through which the operator ephemerides are distributed) and SATCAT data that every number on this site starts from, and for decades of clear documentation. If you rely on CelesTrak, please follow its [usage policy](https://celestrak.org/usage-policy.php) and consider supporting it.
+- **python-sgp4** by Brandon Rhodes (MIT), which reads the OMM data and propagates every orbit we compare. Thank you for keeping this careful, well-tested library available.
+- **The SGP4 model itself**: Felix R. Hoots and Ronald L. Roehrich, *Spacetrack Report No. 3* (1980), and David A. Vallado, Paul Crawford, Richard Hujsak and T. S. Kelso, *Revisiting Spacetrack Report #3* (AIAA 2006-6753, 2006), whose reference code and verification cases python-sgp4 builds on, and which our own tests check against.
+- **NumPy** (NumPy developers) for the array computations behind the close-approach screen, and **pytest** (pytest-dev) for running our tests.
+- **three.js** (mrdoob and contributors), **d3-geo**, **topojson-client** and **world-atlas** (Mike Bostock), **Natural Earth** (Tom Patterson, Nathaniel Vaughn Kelso and contributors), **esbuild** (Evan Wallace), **Playwright** (Microsoft), **Pillow** (Jeffrey A. Clark and contributors), and the authors of the **Shippori Mincho**, **Zen Kaku Gothic New**, **Cormorant Garamond** and **JetBrains Mono** fonts, for the globe and the pages you see.
+
+Licence details for bundled components are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and data terms are in [DATA_NOTICE.md](DATA_NOTICE.md).
+
+While checking these dependencies, we noticed small edge cases around Alpha-5 catalog numbers in python-sgp4, which have already been raised upstream; they do not affect OpenSatTrust's results. If we can give back even a small test, we would be glad to. With respect and gratitude to everyone who maintains these tools.
